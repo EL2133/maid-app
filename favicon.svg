@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-hidden="true">
+  <!-- Colourful flat house: sky, sun, lawn, blue roof, cream walls, orange door -->
+  <rect width="128" height="128" rx="8" fill="#C5DFF5"/>
+  <circle cx="102" cy="24" r="11" fill="#FFD24A"/>
+  <path d="M0 98 C22 93 46 102 64 97 C90 91 110 100 128 95 V128 H0 Z" fill="#6BBF63"/>
+  <path d="M0 114 C36 110 80 120 128 112 V128 H0 Z" fill="#4FA34B"/>
+  <rect x="86" y="36" width="14" height="28" fill="#E07A4C"/>
+  <rect x="83" y="32" width="20" height="6" rx="1.5" fill="#C85F32"/>
+  <path d="M26 70 L64 34 L102 70 V110 H26 Z" fill="#FFF3DC"/>
+  <path d="M12 72 L64 20 L116 72 L102 72 L64 34 L26 72 Z" fill="#1B4F8A"/>
+  <circle cx="64" cy="56" r="6.5" fill="#6EC4EA"/>
+  <path d="M64 49.5 V62.5 M57.5 56 H70.5" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="square"/>
+  <rect x="34" y="78" width="16" height="16" rx="1.5" fill="#6EC4EA"/>
+  <path d="M42 78 V94 M34 86 H50" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="square"/>
+  <rect x="78" y="78" width="16" height="16" rx="1.5" fill="#6EC4EA"/>
+  <path d="M86 78 V94 M78 86 H94" stroke="#FFFFFF" stroke-width="1.75" stroke-linecap="square"/>
+  <rect x="55" y="82" width="18" height="28" fill="#F07838"/>
+  <circle cx="70" cy="97" r="1.8" fill="#FFF3DC"/>
+  <ellipse cx="22" cy="110" rx="12" ry="9" fill="#3F8F3C"/>
+  <ellipse cx="14" cy="112" rx="8" ry="7" fill="#4FA34B"/>
+  <ellipse cx="108" cy="110" rx="13" ry="9" fill="#3F8F3C"/>
+  <ellipse cx="118" cy="112" rx="8" ry="7" fill="#4FA34B"/>
+  <circle cx="16" cy="108" r="2.2" fill="#FF6B8A"/>
+  <circle cx="26" cy="106" r="2" fill="#FFD24A"/>
+  <circle cx="114" cy="107" r="2.2" fill="#FF6B8A"/>
+</svg>
