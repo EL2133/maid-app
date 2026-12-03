@@ -322,11 +322,17 @@ function StepEditor(p: {
               </div>
             ) : (
               <div className="space-y-2">
-                <label className="flex items-center justify-center gap-2 min-h-12 rounded-[2px] border border-dashed border-hairline px-3 text-sm text-soft cursor-pointer hover:bg-paper">
-                  🎥 揀片或用相機錄（手機／iPad 會開相機）
-                  <input type="file" accept="video/*" capture="environment" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
-                </label>
-                <p className="text-xs text-soft">如果相機開唔到，可以改用上傳檔案。示範版唔會真係上傳，重新整理後只保留檔名。</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="flex items-center justify-center gap-2 min-h-12 rounded-[2px] border border-dashed border-hairline px-3 text-sm text-ink cursor-pointer hover:bg-paper">
+                    🎥 即時錄影
+                    <input type="file" accept="video/*" capture="environment" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
+                  </label>
+                  <label className="flex items-center justify-center gap-2 min-h-12 rounded-[2px] border border-dashed border-hairline px-3 text-sm text-ink cursor-pointer hover:bg-paper">
+                    從相簿上載
+                    <input type="file" accept="video/*" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
+                  </label>
+                </div>
+                <p className="text-xs text-soft">手機同 iPad：「即時錄影」會開相機；「從相簿上載」會開相簿揀已拍好嘅片。示範版唔會真係上傳，重新整理後只保留檔名。</p>
               </div>
             )}
             {progress !== null && (
