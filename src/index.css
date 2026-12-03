@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Noto Serif CJK TC";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/NotoSerifCJKtc-Regular.subset.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Noto Serif CJK TC";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/NotoSerifCJKtc-Bold.subset.woff2") format("woff2");
+}
+
+/* Breakpoints follow feature design §1.3: compact <600, medium 600–1023, expanded ≥1024 */
+@theme {
+  --breakpoint-md: 600px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --font-sans: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Noto Serif CJK TC", "Source Han Serif TC", "Songti TC", "PMingLiU", serif;
+  --color-paper: #F5F8FC;
+  --color-raised: #FFFFFF;
+  --color-ink: #14233A;
+  --color-soft: #4A5D75;
+  --color-hairline: #D5E2EF;
+  --color-primary: #1B4F8A;
+  --color-seal: #1B4F8A;
+  --color-indigo: #1B4F8A;
+  --color-danger: #B42318;
+}
+
+html, body, #root { height: 100%; }
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  font-synthesis: none;
+}
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+@utility safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+
+/* Both roles share the same blue-white ground and primary blue. */
+body[data-role="employer"],
+body[data-role="helper"] { background-color: var(--color-paper); }
+
+h1, h2, h3 {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  [data-accent="violet"] :focus-visible {
+    outline-color: var(--color-primary);
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-primary) 22%, var(--color-paper));
+    color: var(--color-ink);
+  }
+  :root { caret-color: var(--color-ink); }
+  * { scrollbar-color: var(--color-soft) transparent; }
+  a, .underline { text-underline-offset: 0.18em; }
+}
+
+@layer components {
+  .input {
+    @apply w-full min-h-11 rounded-[2px] bg-raised px-3 py-2 text-ink;
+    border: 1px solid var(--color-hairline);
+  }
+  .input::placeholder { color: var(--color-soft); }
+  .input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+  }
+  [data-accent="violet"] .input:focus {
+    border-color: var(--color-primary);
+  }
+  .meter {
+    height: 2px;
+    overflow: hidden;
+    background: var(--color-hairline);
+  }
+  .meter-fill {
+    display: block;
+    height: 100%;
+    background: var(--color-primary);
+  }
+  [data-accent="violet"] .meter-fill {
+    background: var(--color-primary);
+  }
+}

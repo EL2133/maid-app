@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { useStore } from '../store'
+import { LANGS, t } from '../i18n'
+import { go } from '../router'
+import type { Lang } from '../types'
+import { HouseLogo } from '../components/Logo'
+
+export function Login() {
+  const { employer, helper, setRole, setLang, data, resetDemo } = useStore()
+  const [lang, setL] = useState<Lang>(helper.uiLang)
+
+  return (
+    <div className="min-h-full bg-paper">
+      <div className="mx-auto max-w-5xl px-4 py-10 md:py-16">
+        <div className="text-center mb-10">
+          <div className="flex justify-center mb-4">
+            <HouseLogo size={72} />
+          </div>
+          <h1 className="text-3xl md:text-4xl font-bold font-serif tracking-tight">家務好溝通</h1>
+          <p className="mt-3 text-soft text-lg text-balance max-w-xl mx-auto">幫屋企人同工人姐姐講清楚「今日要做咩、點樣做」</p>
+          <p className="mt-1 text-sm text-soft">指引同溝通 · 唔係監控 &nbsp;|&nbsp; 家庭：{data.household.name}</p>
+        </div>
+
+        <div className="grid gap-5 md:grid-cols-2">
+          {/* Employer */}
+          <button
+            onClick={() => {
+              setRole('employer')
+              go('/e/today')
+            }}
+            className="group text-left rounded-[2px] bg-raised p-6 md:p-8 border border-hairline hover:border-ink transition-colors"
+          >
+            <div className="flex items-center gap-4">
+              <span className="text-5xl">{employer.avatar}</span>
+              <div>
+                <div className="text-sm text-soft font-semibold">僱主 · 屋企人</div>
+                <div className="text-2xl font-bold font-serif">{employer.name}</div>
+              </div>
+            </div>
+            <ul className="mt-5 space-y-1.5 text-soft">
+              <li>編排今日事項同時段</li>
+              <li>每個步驟加示範短片</li>
+              <li>睇進度、回覆姐姐嘅問題</li>
+            </ul>
+            <div className="mt-6 inline-flex min-h-12 items-center rounded-[2px] bg-primary px-5 font-semibold text-white group-hover:bg-[#163E6C]">以僱主身份進入 →</div>
+          </button>
+
+          {/* Helper */}
+          <div className="rounded-[2px] bg-raised p-6 md:p-8 border border-hairline">
+            <div className="flex items-center gap-4">
+              <span className="text-5xl">{helper.avatar}</span>
+              <div>
+                <div className="text-sm text-indigo font-semibold">工人姐姐 · Helper</div>
+                <div className="text-2xl font-bold font-serif">{helper.name}</div>
+              </div>
+            </div>
+            <div className="mt-5">
+              <div className="text-sm font-semibold text-soft mb-2">{t('chooseLang', lang)}</div>
+              <div className="grid grid-cols-2 gap-2">
+                {LANGS.map((l) => (
+                  <button
+                    key={l.code}
+                    onClick={() => setL(l.code)}
+                    className={`min-h-12 rounded-[2px] px-3 text-left border ${lang === l.code ? 'border-indigo font-semibold text-indigo bg-raised' : 'border-hairline hover:border-ink'}`}
+                  >
+                    {l.flag} {l.native}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                setLang(helper.id, lang)
+                setRole('helper')
+                go('/h/today')
+              }}
+              className="mt-6 w-full md:w-auto min-h-12 rounded-[2px] bg-primary px-5 font-semibold text-white hover:bg-[#163E6C]"
+            >
+              {t('start', lang)} →
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-10 rounded-[2px] bg-raised border border-hairline p-5 text-sm text-soft space-y-1">
+          <div className="font-semibold text-ink">示範模式</div>
+          <p>唔使登入。資料存喺呢部裝置嘅瀏覽器（localStorage），重新整理都唔會唔見。</p>
+          <p>小貼士：開兩個分頁，一個揀僱主、一個揀姐姐，改動會即時同步。</p>
+          <button
+            className="mt-2 text-danger underline underline-offset-2 min-h-11"
+            onClick={() => {
+              if (confirm('重設示範資料？所有改動會清除。')) resetDemo()
+            }}
+          >
+            重設示範資料
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,99 @@
+# 家務好溝通 · Household Helper Communication — v1.2 Demo
+
+**試用（手機 / 電腦都可以打開）：** https://el2133.github.io/maid-app/
+
+A responsive demo web app (phone / iPad / desktop) to help employers (僱主) and domestic helpers (工人姐姐) communicate **what needs doing today and how to do it**: today's tasks, step-by-step demo videos, a flexible timetable, and a two-way「有問題」button.
+Tone: **guidance and communication, not surveillance.**
+
+Stack: Vite + React 19 + TypeScript + Tailwind CSS v4. No backend; data lives in `localStorage`.
+
+## Run
+
+```bash
+cd helper-app
+npm install
+npm run dev        # http://localhost:5173  (also on your LAN IP, so you can open it on a phone or iPad)
+npm run build      # type-check + production build to dist/
+npm run preview    # serve the built app
+```
+
+Requires Node 20.19+ (or 22+).
+
+## Demo tips
+
+- **No real login.** On the first screen pick **僱主 Ethan** or **工人姐姐 Maria**. Helpers pick their language first (中文 / English / Tagalog / Bahasa Indonesia).
+- **Two tabs = two people.** The role is stored per tab (sessionStorage) and the data is shared (localStorage), so you can open one tab as the employer and another as the helper. Changes sync live through the `storage` event.
+- **Refreshing keeps your data.** To start over, use 「重設示範資料」 on the login screen or the employer's 我的 page.
+- Seed household "Law 家": 3 tasks today (洗衫, 抹客廳窗, 煮晚飯) in three time slots, plus 帶 Lucky 散步 in the task library. The window task already has an open「缺少用品」report, so you can try the employer's quick replies straight away. Sunday is the rest day.
+
+
+## v1.1 upgrades (functional)
+- **多謝全部** on employer Today; helper sees「多謝咗你」on thanked tasks.
+- Reply snackbar with **撤銷** after skip / 改聽日 / free-text reply.
+- **複製上個工作日** · **設為／套用平日預設** (`weekdayPlan` in localStorage).
+- Soft **自上一次打開** banners; helper **waiting for reply** cards.
+- Problem sheet: quick note chips (voice stub removed).
+See `.impeccable/critique/v1.1-upgrades.md`.
+
+## v1.2
+- Shared save toasts: 任務庫儲存／加入／刪除；時間表儲存／預設／休息日；今日 thank／plan／reply+undo.
+- Employer free-text replies: curated ZH→EN/TL/ID phrase map + helper TTS read-aloud (`HelperReplyBody`).
+
+## Screens
+
+URLs are hash routes, so deep links work on any device.
+
+### Shared
+| Route | Screen |
+|---|---|
+| `#/` | Login / role picker (demo), helper language picker, reset demo data |
+
+### Employer (僱主) — teal
+| Route | Screen |
+|---|---|
+| `#/e/today` | **今日進度**: 7-day date strip (rest days marked 🌴), progress ("今日仲有 X 樣"), tasks grouped by time slot (change slot, reorder ↑↓, 今日唔使做, remove, 👍 多謝), **需要你回覆** with quick replies (跳過 / 我買返 / 我遲啲示範 / 改聽日做, or free text), recent conversations, and a gentle hint when a day has too many tasks |
+| (sheet) | **加入事項**: pick a slot, then add from the task library or create a new task |
+| `#/e/tasks`, `#/e/tasks/:id` | **任務庫 + step editor**: list on the left and editor on the right on iPad/desktop; separate screens on phone. Icon, title, description, estimated time, optional EN/TL/ID translations, ordered steps (add / reorder / delete). Each step takes a **video URL** (YouTube, Vimeo or a direct .mp4) or a **record/upload** (`accept="video/*" capture`, which opens the camera on phones). The upload progress is simulated and it warns about clips over 60 s. There's a privacy note. Shortcuts: `N` = new task, `⌘/Ctrl+S` = save |
+| `#/e/schedule` | **時間表**: week overview (desktop/iPad landscape), per-day flexible slots (emoji, label, optional approximate start/end) edited with forms, set as daily default or reset to default, and rest-day picker |
+| `#/e/me` | Employer profile, helper profile + invite code (stub), "communication not surveillance" principles, switch role, reset |
+
+### Helper (工人姐姐) — violet, big touch targets, translated UI
+| Route | Screen |
+|---|---|
+| `#/h/today` | **今天**: big task cards grouped by slot (current slot highlighted 「而家」), status + progress, Start/Continue ▶, 🙋 button on every card, employer replies ("Ethan 回覆咗…"), rest-day screen. **iPad landscape / desktop = 家務屏**: list on the left, current task on the right |
+| `#/h/task/:id` | **Task detail**: description, step list with large checkboxes (tick directly), open a step, 🙋 有問題 |
+| `#/h/task/:id/step/:n` | **Step view (video first)**: full-width video, step dots, large text with 🌐 translated / show original, 🔊 read aloud (browser TTS, when a voice exists), **✓ 完成此步** (auto-advances) + **🙋 有問題**, prev/next, 🎉 finish screen |
+| (sheet) | **有問題** report: pick a reason (7 icons), optional note, voice message stub, then send →「已話俾 Ethan 知 ✓ 你可以先做其他嘢」 |
+| `#/h/schedule` | Read-only timeline of today's slots (current slot highlighted, "times are approximate") + this week (rest days) |
+| `#/h/me` | Language picker, text size (A/A/A), 💬 tell my employer (not tied to a task), my reports (withdraw / resolved / see replies), **僱主睇到乜嘢** transparency page, switch role |
+
+## Responsive breakpoints (feature design §1.3)
+- **< 600px (phone):** bottom tab bar, single column, sticky bottom CTAs, floating 「＋ 加入事項」
+- **600–1023px (iPad portrait):** left navigation rail, list–detail in the task library
+- **≥ 1024px (iPad landscape / desktop):** expanded sidebar, two-column layouts (plan | replies, library | editor, helper list | step), week view
+
+## Data model (simplified from the feature design §8)
+`Household(restDays, members[role, uiLang])` → `TaskTemplate…` → `DayTask…`; `TimetableSlot`; `ProblemReport…`; **`weekdayPlan[{templateId, slotId?}]`** (recurring weekday checklist).
+Statuses are derived: all steps done → 做好咗, open report → 有問題, some steps done → 進行中. Completion time is kept only as 上午/下午/傍晚 (no timestamps shown).
+
+## Demo limitations / stubs
+- No backend, auth, push notifications, PWA/offline, or real cross-device sync. Live sync only works between tabs in the same browser.
+- Uploaded videos are previewable only in the same session. After a refresh only the file name is kept (shown as a placeholder card).
+- Machine translation is a stub: seed content includes hand-written EN/TL/ID; new content falls back to the Chinese original with a "translation coming soon" label (employers can type translations manually). Helper UI strings are demo translations and need native-speaker review.
+- Optional photos in reports are still UI stubs; voice stub replaced by quick note chips in v1.1.
+- Sample videos are public CC0 clips from MDN (they need internet access to play).
+
+## Project layout
+```
+src/
+  main.tsx, App.tsx          # entry + role-based routing
+  router.ts                  # tiny hash router
+  store.tsx                  # React context + localStorage persistence + cross-tab sync
+  seed.ts                    # sample household / tasks / steps / report
+  i18n.ts                    # helper UI strings (zh/en/tl/id), statuses, reasons, quick replies, TTS
+  types.ts, util.ts
+  components/                # AppShell (tabs/rail/sidebar), DateStrip, ReportCard, ui primitives
+  screens/Login.tsx
+  screens/employer/          # EmployerApp, Today, Library (+ step editor), Schedule, Me
+  screens/helper/            # HelperApp, Today (家務屏), TaskDetail, StepView, ProblemSheet, Schedule, Me
+```
