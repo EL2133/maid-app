@@ -1,3 +1,4 @@
+import { useAuth } from '../../AuthProvider'
 import { useStore } from '../../store'
 import { Button, Card } from '../../components/ui'
 import { LANGS } from '../../i18n'
@@ -5,6 +6,7 @@ import { go } from '../../router'
 
 export function EmployerMe() {
   const { data, employer, helper, setRole, resetDemo } = useStore()
+  const { account, signOut } = useAuth()
   const helperLang = LANGS.find((l) => l.code === helper.uiLang)
   return (
     <div className="space-y-5 max-w-3xl">
@@ -14,6 +16,7 @@ export function EmployerMe() {
         <div>
           <div className="text-xl font-bold">{employer.name}</div>
           <div className="text-sm text-soft">僱主 · {data.household.name} · 介面：繁體中文</div>
+          {account && <div className="text-sm text-soft mt-1">已登入：{account.email}</div>}
         </div>
       </Card>
 
@@ -57,11 +60,21 @@ export function EmployerMe() {
           >
             🔄 切換角色
           </Button>
-          <Button variant="danger" onClick={() => confirm('重設示範資料？所有改動會清除。') && resetDemo()}>
+          <Button variant="danger" onClick={() => confirm('重設示範資料？任務同時間表嘅改動會清除，帳戶唔會刪除。') && resetDemo()}>
             重設示範資料
           </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setRole(null)
+              signOut()
+              go('/')
+            }}
+          >
+            登出
+          </Button>
         </div>
-        <p className="text-xs text-soft">資料只存喺呢部裝置嘅瀏覽器（localStorage）。</p>
+        <p className="text-xs text-soft">示範資料同帳戶都只存喺呢部裝置嘅瀏覽器（localStorage）。重設示範資料唔會刪除帳戶。</p>
       </Card>
     </div>
   )

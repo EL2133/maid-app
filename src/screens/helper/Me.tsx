@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAuth } from '../../AuthProvider'
 import { useStore } from '../../store'
 import { Button, Card } from '../../components/ui'
 import { LANGS, REASONS, STATUS, t } from '../../i18n'
@@ -9,6 +10,7 @@ import { ProblemSheet } from './ProblemSheet'
 
 export function HelperMe({ font, setFont }: { font: number; setFont: (n: number) => void }) {
   const { data, helper, employer, setLang, setRole, setReportStatus, tpl } = useStore()
+  const { account, signOut } = useAuth()
   const lang = helper.uiLang
   const [tell, setTell] = useState(false)
 
@@ -19,6 +21,7 @@ export function HelperMe({ font, setFont }: { font: number; setFont: (n: number)
         <div>
           <div className="text-2xl font-bold">{helper.name}</div>
           <div className="text-soft">{data.household.name}</div>
+          {account && <div className="text-sm text-soft mt-1">已登入：{account.email}</div>}
         </div>
       </Card>
 
@@ -124,6 +127,17 @@ export function HelperMe({ font, setFont }: { font: number; setFont: (n: number)
         }}
       >
         🔄 {t('switchRole', lang)}
+      </Button>
+      <Button
+        variant="secondary"
+        className="w-full"
+        onClick={() => {
+          setRole(null)
+          signOut()
+          go('/')
+        }}
+      >
+        登出
       </Button>
       <ProblemSheet open={tell} onClose={() => setTell(false)} />
     </div>

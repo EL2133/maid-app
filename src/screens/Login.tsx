@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAuth } from '../AuthProvider'
 import { useStore } from '../store'
 import { LANGS, t } from '../i18n'
 import { go } from '../router'
@@ -7,7 +8,14 @@ import { HouseLogo } from '../components/Logo'
 
 export function Login() {
   const { employer, helper, setRole, setLang, data, resetDemo } = useStore()
+  const { account, signOut } = useAuth()
   const [lang, setL] = useState<Lang>(helper.uiLang)
+
+  function logOut() {
+    setRole(null)
+    signOut()
+    go('/')
+  }
 
   return (
     <div className="min-h-full bg-paper">
@@ -19,6 +27,16 @@ export function Login() {
           <h1 className="text-3xl md:text-4xl font-bold font-serif tracking-tight">家務好溝通</h1>
           <p className="mt-3 text-soft text-lg text-balance max-w-xl mx-auto">幫屋企人同工人姐姐講清楚「今日要做咩、點樣做」</p>
           <p className="mt-1 text-sm text-soft">指引同溝通 · 唔係監控 &nbsp;|&nbsp; 家庭：{data.household.name}</p>
+          {account && (
+            <div className="mt-4 mx-auto flex max-w-xl flex-col items-center gap-2 sm:flex-row sm:justify-center sm:gap-3 text-sm">
+              <span className="text-soft">
+                已登入：<span className="font-semibold text-ink break-all">{account.email}</span>
+              </span>
+              <button type="button" onClick={logOut} className="min-h-11 px-4 rounded-[2px] border border-hairline font-semibold text-primary hover:border-primary">
+                登出
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="grid gap-5 md:grid-cols-2">
@@ -83,12 +101,13 @@ export function Login() {
 
         <div className="mt-10 rounded-[2px] bg-raised border border-hairline p-5 text-sm text-soft space-y-1">
           <div className="font-semibold text-ink">示範模式</div>
-          <p>唔使登入。資料存喺呢部裝置嘅瀏覽器（localStorage），重新整理都唔會唔見。</p>
+          <p>示範任務資料存喺呢部裝置嘅瀏覽器（localStorage），重新整理都唔會唔見。</p>
+          <p>帳戶同登入狀態分開保存。重設示範資料只會還原任務同時間表，唔會刪除帳戶。</p>
           <p>小貼士：開兩個分頁，一個揀僱主、一個揀姐姐，改動會即時同步。</p>
           <button
             className="mt-2 text-danger underline underline-offset-2 min-h-11"
             onClick={() => {
-              if (confirm('重設示範資料？所有改動會清除。')) resetDemo()
+              if (confirm('重設示範資料？任務同時間表嘅改動會清除，帳戶唔會刪除。')) resetDemo()
             }}
           >
             重設示範資料

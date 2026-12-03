@@ -1,0 +1,221 @@
+import { useState, type FormEvent } from 'react'
+import { HouseLogo } from '../components/Logo'
+import { Button } from '../components/ui'
+import {
+  type Account,
+  signInWithGoogleEmail,
+  signInWithPassword,
+  signUpWithGoogleEmail,
+  signUpWithPassword,
+} from '../auth'
+import { useAuth } from '../AuthProvider'
+import { go } from '../router'
+
+type Mode = 'login' | 'signup'
+
+export function Auth() {
+  const { setAccount } = useAuth()
+  const [mode, setMode] = useState<Mode>('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [googleOpen, setGoogleOpen] = useState(false)
+  const [googleEmail, setGoogleEmail] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const isLogin = mode === 'login'
+
+  function switchMode(next: Mode) {
+    setMode(next)
+    setError(null)
+    setPassword('')
+    setConfirm('')
+    setGoogleOpen(false)
+    setGoogleEmail('')
+  }
+
+  function succeed(account: Account) {
+    setError(null)
+    setAccount(account)
+    go('/')
+  }
+
+  async function onPasswordSubmit(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setBusy(true)
+    try {
+      const result = isLogin
+        ? await signInWithPassword({ email, password })
+        : await signUpWithPassword({ email, password, confirmPassword: confirm, displayName })
+      if (!result.ok) setError(result.error)
+      else succeed(result.account)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function onGoogleSubmit(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    const result = isLogin ? signInWithGoogleEmail(googleEmail) : signUpWithGoogleEmail(googleEmail)
+    if (!result.ok) setError(result.error)
+    else succeed(result.account)
+  }
+
+  return (
+    <div className="min-h-full bg-paper">
+      <div className="mx-auto max-w-md px-4 py-10 md:py-16">
+        <div className="text-center mb-8">
+          <div className="flex justify-center mb-4">
+            <HouseLogo size={72} />
+          </div>
+          <h1 className="text-3xl md:text-4xl font-bold font-serif tracking-tight">家務好溝通</h1>
+          <p className="mt-3 text-soft text-lg text-balance">登入或開戶之後，再揀僱主定工人姐姐</p>
+        </div>
+
+        <div className="rounded-[2px] bg-raised border border-hairline p-5 md:p-6">
+          <div className="grid grid-cols-2 gap-2 mb-6" role="tablist" aria-label="登入或開戶">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isLogin}
+              onClick={() => switchMode('login')}
+              className={`min-h-12 rounded-[2px] px-3 font-semibold border ${
+                isLogin ? 'border-primary bg-primary text-white' : 'border-hairline text-ink hover:border-ink'
+              }`}
+            >
+              登入
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isLogin}
+              onClick={() => switchMode('signup')}
+              className={`min-h-12 rounded-[2px] px-3 font-semibold border ${
+                !isLogin ? 'border-primary bg-primary text-white' : 'border-hairline text-ink hover:border-ink'
+              }`}
+            >
+              開戶
+            </button>
+          </div>
+
+          <section className="space-y-3">
+            <h2 className="font-semibold text-ink">用 Google 電郵</h2>
+            {!googleOpen ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                onClick={() => {
+                  setError(null)
+                  setGoogleOpen(true)
+                }}
+              >
+                {isLogin ? '用 Google 電郵登入' : '用 Google 電郵開戶'}
+              </Button>
+            ) : (
+              <form onSubmit={onGoogleSubmit} className="space-y-3 rounded-[2px] border border-hairline bg-paper p-4">
+                <label className="block">
+                  <span className="text-sm font-semibold text-soft">Google 電郵</span>
+                  <input
+                    className="input mt-1"
+                    type="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    placeholder="you@gmail.com"
+                    value={googleEmail}
+                    onChange={(e) => setGoogleEmail(e.target.value)}
+                    autoFocus
+                    required
+                  />
+                </label>
+                <Button type="submit" className="w-full">
+                  {isLogin ? '用呢個電郵登入' : '用呢個電郵開戶'}
+                </Button>
+              </form>
+            )}
+            <p className="text-xs text-soft leading-relaxed">示範版帳戶存喺呢部裝置，未接駁 Google 官方驗證。</p>
+          </section>
+
+          <div className="my-6 flex items-center gap-3 text-xs text-soft">
+            <span className="h-px flex-1 bg-hairline" />
+            一般方式
+            <span className="h-px flex-1 bg-hairline" />
+          </div>
+
+          <form onSubmit={onPasswordSubmit} className="space-y-3">
+            <label className="block">
+              <span className="text-sm font-semibold text-soft">電郵</span>
+              <input
+                className="input mt-1"
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold text-soft">密碼</span>
+              <input
+                className="input mt-1"
+                type="password"
+                autoComplete={isLogin ? 'current-password' : 'new-password'}
+                placeholder={isLogin ? '輸入密碼' : '至少 6 個字'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </label>
+            {!isLogin && (
+              <>
+                <label className="block">
+                  <span className="text-sm font-semibold text-soft">確認密碼</span>
+                  <input
+                    className="input mt-1"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="再輸入一次密碼"
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    required
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-semibold text-soft">
+                    稱呼 <span className="font-normal">（可選）</span>
+                  </span>
+                  <input
+                    className="input mt-1"
+                    type="text"
+                    autoComplete="nickname"
+                    placeholder="例如 Ethan"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+            {error && (
+              <p className="text-sm text-danger leading-relaxed" role="alert">
+                {error}
+              </p>
+            )}
+            <Button type="submit" className="w-full" disabled={busy}>
+              {isLogin ? '登入' : '開戶'}
+            </Button>
+          </form>
+        </div>
+
+        <p className="mt-6 text-center text-xs text-soft leading-relaxed text-balance">
+          帳戶同密碼只存喺呢部裝置嘅瀏覽器，唔會傳到伺服器。重新整理之後仍然保持登入。
+        </p>
+      </div>
+    </div>
+  )
+}

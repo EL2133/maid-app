@@ -1,11 +1,11 @@
-# 家務好溝通 · Household Helper Communication — v1.2 Demo
+# 家務好溝通 · Household Helper Communication — v1.3 Demo
 
 **試用（手機 / 電腦都可以打開）：** https://el2133.github.io/maid-app/
 
 A responsive demo web app (phone / iPad / desktop) to help employers (僱主) and domestic helpers (工人姐姐) communicate **what needs doing today and how to do it**: today's tasks, step-by-step demo videos, a flexible timetable, and a two-way「有問題」button.
 Tone: **guidance and communication, not surveillance.**
 
-Stack: Vite + React 19 + TypeScript + Tailwind CSS v4. No backend; data lives in `localStorage`.
+Stack: Vite + React 19 + TypeScript + Tailwind CSS v4. No backend; task data and demo accounts live in `localStorage`.
 
 ## Run
 
@@ -21,9 +21,10 @@ Requires Node 20.19+ (or 22+).
 
 ## Demo tips
 
-- **No real login.** On the first screen pick **僱主 Ethan** or **工人姐姐 Maria**. Helpers pick their language first (中文 / English / Tagalog / Bahasa Indonesia).
-- **Two tabs = two people.** The role is stored per tab (sessionStorage) and the data is shared (localStorage), so you can open one tab as the employer and another as the helper. Changes sync live through the `storage` event.
-- **Refreshing keeps your data.** To start over, use 「重設示範資料」 on the login screen or the employer's 我的 page.
+- **Accounts are device-local (demo, not a server).** Before picking a role you 登入 or 開戶 with a Google email address (typed locally — not official Google verification) or with email + password. Passwords are stored as SHA-256 hashes. The signed-in session is kept in `localStorage`, so a refresh stays signed in. 登出 clears the session and the chosen role.
+- After sign-in, pick **僱主 Ethan** or **工人姐姐 Maria**. Helpers pick their language first (中文 / English / Tagalog / Bahasa Indonesia).
+- **Two tabs = two people.** The role is stored per tab (sessionStorage) and the data is shared (localStorage), so you can open one tab as the employer and another as the helper. Changes sync live through the `storage` event. Accounts also live in `localStorage` on that browser only.
+- **Refreshing keeps your data.** To start over, use 「重設示範資料」 on the role-picker screen or the employer's 我的 page. That resets tasks and timetable only — it does **not** delete accounts.
 - Seed household "Law 家": 3 tasks today (洗衫, 抹客廳窗, 煮晚飯) in three time slots, plus 帶 Lucky 散步 in the task library. The window task already has an open「缺少用品」report, so you can try the employer's quick replies straight away. Sunday is the rest day.
 
 
@@ -39,6 +40,9 @@ See `.impeccable/critique/v1.1-upgrades.md`.
 - Shared save toasts: 任務庫儲存／加入／刪除；時間表儲存／預設／休息日；今日 thank／plan／reply+undo.
 - Employer free-text replies: curated ZH→EN/TL/ID phrase map + helper TTS read-aloud (`HelperReplyBody`).
 
+## v1.3
+- Device-local **登入 / 開戶** before the role picker: Google email (local only, no official Google OAuth) or email + password. Session persists in `localStorage`. 「重設示範資料」 does not delete accounts.
+
 ## Screens
 
 URLs are hash routes, so deep links work on any device.
@@ -46,7 +50,7 @@ URLs are hash routes, so deep links work on any device.
 ### Shared
 | Route | Screen |
 |---|---|
-| `#/` | Login / role picker (demo), helper language picker, reset demo data |
+| `#/` | Auth (登入 / 開戶) if not signed in; otherwise role picker, helper language picker, signed-in email + 登出, reset demo data (does not delete accounts) |
 
 ### Employer (僱主) — teal
 | Route | Screen |
@@ -77,7 +81,7 @@ URLs are hash routes, so deep links work on any device.
 Statuses are derived: all steps done → 做好咗, open report → 有問題, some steps done → 進行中. Completion time is kept only as 上午/下午/傍晚 (no timestamps shown).
 
 ## Demo limitations / stubs
-- No backend, auth, push notifications, PWA/offline, or real cross-device sync. Live sync only works between tabs in the same browser.
+- No backend, official Google OAuth, push notifications, PWA/offline, or real cross-device sync. Login is a device-local demo (accounts stay in that browser). Live task sync only works between tabs in the same browser.
 - Uploaded videos are previewable only in the same session. After a refresh only the file name is kept (shown as a placeholder card).
 - Machine translation is a stub: seed content includes hand-written EN/TL/ID; new content falls back to the Chinese original with a "translation coming soon" label (employers can type translations manually). Helper UI strings are demo translations and need native-speaker review.
 - Optional photos in reports are still UI stubs; voice stub replaced by quick note chips in v1.1.
@@ -86,14 +90,16 @@ Statuses are derived: all steps done → 做好咗, open report → 有問題, s
 ## Project layout
 ```
 src/
-  main.tsx, App.tsx          # entry + role-based routing
+  main.tsx, App.tsx          # entry + account gate + role-based routing
   router.ts                  # tiny hash router
+  auth.ts, AuthProvider.tsx  # device-local accounts + session (SHA-256 passwords, no server)
   store.tsx                  # React context + localStorage persistence + cross-tab sync
   seed.ts                    # sample household / tasks / steps / report
   i18n.ts                    # helper UI strings (zh/en/tl/id), statuses, reasons, quick replies, TTS
   types.ts, util.ts
   components/                # AppShell (tabs/rail/sidebar), DateStrip, ReportCard, ui primitives
-  screens/Login.tsx
+  screens/Auth.tsx           # 登入 / 開戶
+  screens/Login.tsx          # role picker after sign-in
   screens/employer/          # EmployerApp, Today, Library (+ step editor), Schedule, Me
   screens/helper/            # HelperApp, Today (家務屏), TaskDetail, StepView, ProblemSheet, Schedule, Me
 ```
