@@ -75,7 +75,7 @@ export function EmployerMe() {
             登出
           </Button>
         </div>
-        <p className="text-xs text-soft">示範資料同帳戶都只存喺呢部裝置嘅瀏覽器（localStorage）。重設示範資料唔會刪除帳戶。</p>
+        <p className="text-xs text-soft">家務資料同帳戶儲存在伺服器，會喺僱主同姐姐嘅裝置之間同步。重設示範資料唔會刪除帳戶。</p>
       </Card>
     </div>
   )

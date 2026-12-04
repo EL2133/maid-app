@@ -35,7 +35,7 @@ const S: Dict = {
   finish: { zh: '完成 🎉', en: 'Finish 🎉', tl: 'Tapos 🎉', id: 'Selesai 🎉' },
   back: { zh: '‹ 返回', en: '‹ Back', tl: '‹ Bumalik', id: '‹ Kembali' },
   noVideo: { zh: '呢步未有示範片，睇文字就得 📝', en: 'No video for this step — just read the note 📝', tl: 'Walang video dito — basahin lang ang tala 📝', id: 'Tidak ada video — baca catatannya saja 📝' },
-  uploadedNoPreview: { zh: '僱主已上載片段（示範版未儲存檔案）', en: 'Video uploaded by employer (demo: file not stored)', tl: 'Na-upload ng employer ang video (demo: hindi naka-save)', id: 'Video diunggah majikan (demo: file tidak disimpan)' },
+  uploadedNoPreview: { zh: '僱主已上載片段，暫時載入唔到。請檢查網絡後再試。', en: 'Video was uploaded but cannot be loaded right now. Check your connection and try again.', tl: 'Na-upload ang video pero hindi ma-load ngayon. Tingnan ang koneksyon at subukan ulit.', id: 'Video sudah diunggah tetapi tidak dapat dimuat. Periksa jaringan dan coba lagi.' },
   translated: { zh: '🌐 已翻譯', en: '🌐 Translated', tl: '🌐 Isinalin', id: '🌐 Diterjemahkan' },
   showOriginal: { zh: '睇原文', en: 'Show original', tl: 'Ipakita ang orihinal', id: 'Lihat asli' },
   showTranslated: { zh: '睇翻譯', en: 'Show translation', tl: 'Ipakita ang salin', id: 'Lihat terjemahan' },
@@ -119,7 +119,11 @@ const S: Dict = {
   signOut: { zh: '登出', en: 'Sign out', tl: 'Mag-sign out', id: 'Keluar' },
   signedInAs: { zh: '已登入：{name}', en: 'Signed in as {name}', tl: 'Naka-sign in bilang {name}', id: 'Masuk sebagai {name}' },
   helperJoined: { zh: '已用邀請加入呢個家庭', en: 'Joined this household with an invite', tl: 'Sumali sa sambahayan gamit ang invite', id: 'Bergabung ke rumah ini dengan undangan' },
+  inviteRateLimited: { zh: '試得太多次，請稍後再試。', en: 'Too many attempts. Please wait and try again.', tl: 'Masyadong madaming subok. Maghintay at subukan ulit.', id: 'Terlalu banyak percobaan. Tunggu sebentar dan coba lagi.' },
+  inviteNetwork: { zh: '連唔到伺服器，請檢查網絡後再試。', en: 'Cannot reach the server. Check your connection and try again.', tl: 'Hindi maabot ang server. Tingnan ang koneksyon at subukan ulit.', id: 'Tidak dapat terhubung ke server. Periksa jaringan dan coba lagi.' },
+  inviteChecking: { zh: '正在核對邀請…', en: 'Checking invite…', tl: 'Tinitingnan ang invite…', id: 'Memeriksa undangan…' },
 }
+
 
 
 

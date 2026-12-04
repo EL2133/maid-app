@@ -1,30 +1,57 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { AppData, DayTask, Lang, ProblemReply, ProblemReport, Role, TaskStatus, TaskTemplate, TimetableSlot, WeekdayPlanItem } from './types'
+import { ApiError, apiGetHousehold, apiPutHousehold, apiResetHousehold } from './api'
+import { useAuth } from './AuthProvider'
 import { createSeed } from './seed'
+import type { AppData, DayTask, Lang, ProblemReply, ProblemReport, Role, TaskStatus, TaskTemplate, TimetableSlot, WeekdayPlanItem } from './types'
 import { addDays, currentDayPart, uid, weekday } from './util'
 
-const KEY = 'helper-app:data:v1'
+const CACHE_KEY = 'helper-app:data-cache:v1'
 const ROLE_KEY = 'helper-app:role'
+
+export type SyncStatus = 'idle' | 'loading' | 'online' | 'offline' | 'error'
 
 function normalize(d: AppData): AppData {
   if (!Array.isArray(d.weekdayPlan)) d.weekdayPlan = []
   return d
 }
 
-function load(): AppData {
+export const EMPTY_DATA: AppData = {
+  version: 1,
+  household: {
+    name: '',
+    restDays: [0],
+    members: [
+      { id: 'm_ethan', role: 'employer', name: '僱主', avatar: '👨🏻', uiLang: 'zh' },
+      { id: 'm_maria', role: 'helper', name: 'Maria', avatar: '👩🏽', uiLang: 'zh' },
+    ],
+  },
+  templates: [],
+  dayTasks: [],
+  defaultSlots: [],
+  slotsByDate: {},
+  reports: [],
+  weekdayPlan: [],
+}
+
+function cacheKey(accountId: string) {
+  return `${CACHE_KEY}:${accountId}`
+}
+
+function readCache(accountId: string): { data: AppData; updatedAt: number } | null {
   try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) {
-      const d = JSON.parse(raw) as AppData
-      if (d && d.version === 1) return normalize(d)
-    }
+    const raw = localStorage.getItem(cacheKey(accountId))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { data: AppData; updatedAt: number }
+    if (parsed?.data?.version === 1) return { data: normalize(parsed.data), updatedAt: parsed.updatedAt }
   } catch {
-    /* ignore corrupt storage */
+    /* ignore */
   }
-  const seed = createSeed()
-  localStorage.setItem(KEY, JSON.stringify(seed))
-  return seed
+  return null
+}
+
+function writeCache(accountId: string, data: AppData, updatedAt: number) {
+  localStorage.setItem(cacheKey(accountId), JSON.stringify({ data, updatedAt }))
 }
 
 function deriveStatus(task: DayTask, tpl: TaskTemplate | undefined, reports: ProblemReport[]): TaskStatus {
@@ -84,35 +111,150 @@ interface Store {
   // members
   setLang: (memberId: string, lang: Lang) => void
   resetDemo: () => void
+  syncStatus: SyncStatus
+  syncError: string | null
+  retrySync: () => void
 }
 
 const Ctx = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<AppData>(load)
+  const { account, token } = useAuth()
+  const [data, setData] = useState<AppData>(EMPTY_DATA)
   const [role, setRoleState] = useState<Role | null>(() => (sessionStorage.getItem(ROLE_KEY) as Role | null) ?? null)
-  const skipWrite = useRef(false)
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle')
+  const [syncError, setSyncError] = useState<string | null>(null)
+  const updatedAtRef = useRef(0)
+  const dataRef = useRef(data)
+  dataRef.current = data
+  const tokenRef = useRef(token)
+  tokenRef.current = token
+  const accountRef = useRef(account)
+  accountRef.current = account
+  const savingRef = useRef(false)
+  const pendingRef = useRef(false)
+  const saveTimer = useRef<number>(0)
+  const applyingRemote = useRef(false)
 
-  // persist
-  useEffect(() => {
-    if (skipWrite.current) {
-      skipWrite.current = false
-      return
-    }
-    localStorage.setItem(KEY, JSON.stringify(data))
-  }, [data])
-
-  // live sync between tabs (e. and g. employer tab + helper tab side by side)
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === KEY && e.newValue) {
-        skipWrite.current = true
-        setData(normalize(JSON.parse(e.newValue)))
+  const flushSave = useCallback(async () => {
+    const t = tokenRef.current
+    const acc = accountRef.current
+    if (!t || !acc) return
+    pendingRef.current = false
+    savingRef.current = true
+    const snapshot = dataRef.current
+    const base = updatedAtRef.current
+    try {
+      const res = await apiPutHousehold(t, snapshot, base)
+      updatedAtRef.current = res.updatedAt
+      writeCache(acc.id, snapshot, res.updatedAt)
+      setSyncStatus('online')
+      setSyncError(null)
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409 && e.data) {
+        applyingRemote.current = true
+        const next = normalize(e.data as AppData)
+        updatedAtRef.current = e.updatedAt ?? updatedAtRef.current
+        dataRef.current = next
+        setData(next)
+        writeCache(acc.id, next, updatedAtRef.current)
+        setSyncStatus('online')
+        setSyncError('已有其他裝置嘅新改動，已重新載入。請再試一次剛才嘅操作。')
+      } else {
+        setSyncStatus('offline')
+        setSyncError(e instanceof ApiError ? e.message : '儲存失敗，請檢查網絡後再試')
+      }
+    } finally {
+      savingRef.current = false
+      if (pendingRef.current) {
+        window.clearTimeout(saveTimer.current)
+        saveTimer.current = window.setTimeout(() => { void flushSave() }, 250)
       }
     }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
   }, [])
+
+  const scheduleSave = useCallback(() => {
+    if (!tokenRef.current) return
+    pendingRef.current = true
+    window.clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(() => { void flushSave() }, 280)
+  }, [flushSave])
+
+  const loadRemote = useCallback(async () => {
+    const t = tokenRef.current
+    const acc = accountRef.current
+    if (!t || !acc) {
+      setData(EMPTY_DATA)
+      updatedAtRef.current = 0
+      setSyncStatus('idle')
+      setSyncError(null)
+      return
+    }
+    setSyncStatus('loading')
+    const cached = readCache(acc.id)
+    if (cached) {
+      applyingRemote.current = true
+      dataRef.current = cached.data
+      updatedAtRef.current = cached.updatedAt
+      setData(cached.data)
+    }
+    try {
+      const res = await apiGetHousehold(t)
+      applyingRemote.current = true
+      const next = normalize(res.data)
+      updatedAtRef.current = res.updatedAt
+      dataRef.current = next
+      setData(next)
+      writeCache(acc.id, next, res.updatedAt)
+      setSyncStatus('online')
+      setSyncError(null)
+    } catch (e) {
+      if (cached) {
+        setSyncStatus('offline')
+        setSyncError('連唔到伺服器，而家顯示上次同步嘅資料。改動可能唔會傳到另一部裝置。')
+      } else {
+        setData(EMPTY_DATA)
+        setSyncStatus('error')
+        setSyncError(e instanceof ApiError ? e.message : '連唔到伺服器，家庭資料暫時載入唔到。')
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadRemote()
+  }, [account?.id, token, loadRemote])
+
+  useEffect(() => {
+    const tick = async () => {
+      if (document.hidden) return
+      const t = tokenRef.current
+      const acc = accountRef.current
+      if (!t || !acc) return
+      if (savingRef.current || pendingRef.current) return
+      try {
+        const res = await apiGetHousehold(t)
+        if (res.updatedAt > updatedAtRef.current) {
+          applyingRemote.current = true
+          const next = normalize(res.data)
+          updatedAtRef.current = res.updatedAt
+          dataRef.current = next
+          setData(next)
+          writeCache(acc.id, next, res.updatedAt)
+        }
+        setSyncStatus('online')
+        if (syncError && syncError.startsWith('連唔到')) setSyncError(null)
+      } catch {
+        setSyncStatus((s) => (s === 'loading' ? s : 'offline'))
+      }
+    }
+    const id = window.setInterval(() => { void tick() }, 4000)
+    const onVis = () => { if (!document.hidden) void tick() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [syncError])
 
   const setRole = useCallback((r: Role | null) => {
     if (r) sessionStorage.setItem(ROLE_KEY, r)
@@ -120,7 +262,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setRoleState(r)
   }, [])
 
-  const mutate = useCallback((fn: (d: AppData) => AppData) => setData((d) => fn(structuredClone(d))), [])
+  const mutate = useCallback((fn: (d: AppData) => AppData) => {
+    setData((d) => {
+      const next = fn(structuredClone(d))
+      dataRef.current = next
+      scheduleSave()
+      return next
+    })
+  }, [scheduleSave])
 
   /** Re-derive statuses of the given tasks after a change */
   const recompute = (d: AppData, ids?: string[]) => {
@@ -138,8 +287,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const isRest = (d: AppData, date: string) => d.household.restDays.includes(weekday(date))
 
   const store = useMemo<Store>(() => {
-    const employer = data.household.members.find((m) => m.role === 'employer')!
-    const helper = data.household.members.find((m) => m.role === 'helper')!
+    const employer = data.household.members.find((m) => m.role === 'employer') ?? EMPTY_DATA.household.members[0]
+    const helper = data.household.members.find((m) => m.role === 'helper') ?? EMPTY_DATA.household.members[1]
     return {
       data,
       role,
@@ -365,9 +514,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           d.household.members = d.household.members.map((m) => (m.id === memberId ? { ...m, uiLang: lang } : m))
           return d
         }),
-      resetDemo: () => setData(createSeed()),
+      resetDemo: () => {
+        const seed = createSeed()
+        const t = tokenRef.current
+        const acc = accountRef.current
+        if (!t || !acc) {
+          setData(seed)
+          return
+        }
+        void (async () => {
+          try {
+            const res = await apiResetHousehold(t, seed)
+            applyingRemote.current = true
+            const next = normalize(res.data)
+            updatedAtRef.current = res.updatedAt
+            dataRef.current = next
+            setData(next)
+            writeCache(acc.id, next, res.updatedAt)
+            setSyncStatus('online')
+            setSyncError(null)
+          } catch (e) {
+            setSyncStatus('offline')
+            setSyncError(e instanceof ApiError ? e.message : '重設失敗，請檢查網絡後再試')
+          }
+        })()
+      },
+      syncStatus,
+      syncError,
+      retrySync: () => { void loadRemote() },
     }
-  }, [data, role, setRole, mutate])
+  }, [data, role, setRole, mutate, syncStatus, syncError, loadRemote])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

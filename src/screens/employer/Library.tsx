@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { ApiError, apiUploadMedia } from '../../api'
+import { API_BASE } from '../../config'
+import { useAuth } from '../../AuthProvider'
 import { useStore } from '../../store'
 import { useToast } from '../../toast'
 import { Button, Card, Empty, VideoBox, TaskIcon } from '../../components/ui'
@@ -253,16 +256,20 @@ function StepEditor(p: {
   const { step: s, index: i } = p
   const [mode, setMode] = useState<'url' | 'upload'>(s.media?.kind ?? 'url')
   const [url, setUrl] = useState(s.media?.kind === 'url' ? s.media.url ?? '' : '')
+  const { token } = useAuth()
   const [progress, setProgress] = useState<number | null>(null)
   const [warn, setWarn] = useState('')
 
   const onFile = (f: File | undefined) => {
     if (!f) return
     setWarn('')
+    if (f.size > 80 * 1024 * 1024) {
+      setWarn('影片太大，請壓縮或分段（上限約 80 MB）')
+      return
+    }
     const key = uid('blob')
     const obj = URL.createObjectURL(f)
     sessionBlobs.set(key, obj)
-    // read duration for the 30–60s guidance
     const v = document.createElement('video')
     v.preload = 'metadata'
     v.onloadedmetadata = () => {
@@ -270,17 +277,22 @@ function StepEditor(p: {
       else if (v.duration > 60) setWarn(`片長約 ${Math.round(v.duration)} 秒，建議 60 秒內會易睇啲。`)
     }
     v.src = obj
-    // simulated upload progress (demo)
+    if (!token) {
+      setWarn('請先登入再上傳影片')
+      return
+    }
     setProgress(0)
-    let pct = 0
-    const timer = setInterval(() => {
-      pct += 8 + Math.random() * 18
-      if (pct >= 100) {
-        clearInterval(timer)
+    void (async () => {
+      try {
+        const uploaded = await apiUploadMedia(token, f, (pct) => setProgress(pct))
         setProgress(null)
-        p.onMedia({ kind: 'upload', fileName: f.name, sizeKB: Math.round(f.size / 1024), localKey: key })
-      } else setProgress(pct)
-    }, 180)
+        const url = uploaded.url.startsWith('http') ? uploaded.url : `${API_BASE}${uploaded.url}`
+        p.onMedia({ kind: 'upload', fileName: uploaded.fileName || f.name, sizeKB: uploaded.sizeKB, url, localKey: key })
+      } catch (e) {
+        setProgress(null)
+        setWarn(e instanceof ApiError ? e.message : '上傳失敗，請檢查網絡後再試')
+      }
+    })()
   }
 
   return (
@@ -332,7 +344,7 @@ function StepEditor(p: {
                     <input type="file" accept="video/*" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
                   </label>
                 </div>
-                <p className="text-xs text-soft">手機同 iPad：「即時錄影」會開相機；「從相簿上載」會開相簿揀已拍好嘅片。示範版唔會真係上傳，重新整理後只保留檔名。</p>
+                <p className="text-xs text-soft">手機同 iPad：「即時錄影」會開相機；「從相簿上載」會開相簿揀已拍好嘅片。影片會上傳到伺服器，姐姐喺另一部裝置都可以睇。建議每步 30–60 秒。</p>
               </div>
             )}
             {progress !== null && (

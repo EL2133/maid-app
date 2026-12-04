@@ -1,0 +1,19 @@
+{
+  "name": "maid-app-api",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-15",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "maid-app",
+      "database_id": "ef81313b-08ac-4276-8516-59a02fcecfed"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "maid-app-media"
+    }
+  ]
+}

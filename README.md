@@ -1,11 +1,11 @@
-# 家務好溝通 · Household Helper Communication — v1.4 Demo
+# 家務好溝通 · Household Helper Communication — v1.5
 
 **試用（手機 / 電腦都可以打開）：** https://el2133.github.io/maid-app/
 
 A responsive demo web app (phone / iPad / desktop) to help employers (僱主) and domestic helpers (工人姐姐) communicate **what needs doing today and how to do it**: today's tasks, step-by-step demo videos, a flexible timetable, and a two-way「有問題」button.
 Tone: **guidance and communication, not surveillance.**
 
-Stack: Vite + React 19 + TypeScript + Tailwind CSS v4. No backend; task data and demo accounts live in `localStorage`.
+Stack: Vite + React 19 + TypeScript + Tailwind CSS v4 frontend on GitHub Pages, plus a Cloudflare Worker API with D1 (accounts, sessions, household data, invites) and R2 (step videos).
 
 ## Run
 
@@ -19,14 +19,22 @@ npm run preview    # serve the built app
 
 Requires Node 20.19+ (or 22+).
 
+## Backend
+
+- API: `https://maid-app-api.elaw3033.workers.dev` (Cloudflare Workers, free plan)
+- D1 database: `maid-app` — accounts, sessions, invites, household JSON
+- R2 bucket: `maid-app-media` — uploaded step videos
+- The frontend talks to the API with a bearer session token in the `Authorization` header (no cross-site cookies). Video playback uses the same token as a `t` query parameter.
+- Worker source: `worker/index.js`. Schema: `worker/schema.sql`. Wrangler config: `wrangler.jsonc`.
+
 ## Demo tips
 
-- **Accounts are device-local (demo, not a server).** Before picking a role you 登入 or 開戶 with a Google email address (typed locally — not official Google verification) or with email + password. Passwords are stored as SHA-256 hashes. The signed-in session is kept in `localStorage`, so a refresh stays signed in. 登出 clears the session and the chosen role.
-- After an employer signs in, pick **僱主 Ethan** to enter the employer app. On **我的**, use **邀請工人姐姐** to get a 6-digit code and invite link (both expire after 5 minutes; tap the refresh button beside the code to issue a new pair and immediately invalidate the old ones).
+- Before picking a role, 登入 or 開戶 with a **typed Google email** (not official Google sign-in — the server does not verify the mailbox with Google) or with email + password. Passwords are stored as salted PBKDF2 hashes on the server. This device keeps a session token in `localStorage`, so a refresh stays signed in. 登出 clears the session and the chosen role.
+- After an employer signs in, pick the employer role to enter the employer app. On **我的**, use **邀請工人姐姐** to get a 6-digit code and invite link (both expire after 5 minutes; tap the refresh button beside the code to issue a new pair and immediately invalidate the old ones). The invite link uses the public app URL, `https://el2133.github.io/maid-app/#/join/<token>`.
 - A helper joins from the sign-in page by entering the code, or by opening the invite link (`#/join/<token>`). They do **not** need an email account. After a valid invite they pick a language (English / Tagalog / Bahasa Indonesia / 中文), then go straight to the helper 今日 screen — no employer/helper role picker. That device stays signed in as the helper across refresh. Later expiry of the invite does **not** log them out. If they sign out, clear site data, or use a new device, they need a currently valid invite.
-- **Two tabs = two people (same browser only).** The employer's email session and the helper's invite session are stored separately in `localStorage`. Open one tab as the employer and another as the helper (via invite). Changes to tasks sync live through the `storage` event. This does **not** work across two devices until there is a server.
+- **Employer computer and helper phone share the same household.** Task edits, timetable changes, problem reports, and uploaded step videos sync through the API (the app polls every few seconds). If the API is unreachable, the app shows a clear error or offline banner instead of silently keeping a separate local copy.
 - **Refreshing keeps your data.** To start over, use 「重設示範資料」 on the role-picker screen or the employer's 我的 page. That resets tasks and timetable only — it does **not** delete accounts.
-- Seed household "Law 家": 3 tasks today (洗衫, 抹客廳窗, 煮晚飯) in three time slots, plus 帶 Lucky 散步 in the task library. The window task already has an open「缺少用品」report, so you can try the employer's quick replies straight away. Sunday is the rest day.
+- A new household is seeded with "Law 家" demo tasks unless the employer name replaces it: 3 tasks today (洗衫, 抹客廳窗, 煮晚飯) in three time slots, plus 帶 Lucky 散步 in the task library. The window task already has an open「缺少用品」report. Sunday is the rest day.
 
 
 ## v1.1 upgrades (functional)
@@ -47,7 +55,13 @@ See `.impeccable/critique/v1.1-upgrades.md`.
 ## v1.4
 - **邀請工人姐姐** on the employer's 我的 page: 6-digit code + invite link, 5-minute shared expiry, small refresh button beside the code, countdown / expired state. Refresh issues a new code and link and invalidates the previous pair. Invites are not single-use within the 5 minutes.
 - Helpers join with the code on the sign-in page or via `#/join/<token>`, pick a language, then land on 今日 with the role locked to helper. An expired or replaced code/link shows a clear error. An already-joined helper stays signed in after the invite expires.
-- Demo limitation remains: accounts and invites live only in that browser's `localStorage`. Real cross-device joining still needs a server.
+
+## v1.5
+- Cloudflare Worker + D1 + R2 backend, so the employer computer and the helper phone share the same household. Invite codes and links work across devices.
+- Session tokens are stored in the browser and sent as `Authorization: Bearer` (GitHub Pages and workers.dev are different sites, so cookies are not used).
+- Invite-code guesses are rate-limited. Passwords use salted PBKDF2. Uploaded step videos go to R2 and can be played on the helper's phone.
+- If the API is unreachable, the app shows a clear banner or error rather than silently splitting data.
+- Limitation: typed Google email is still not official Google OAuth and is not verified by Google. R2 free storage starts at 10 GB.
 
 ## Screens
 

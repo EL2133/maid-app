@@ -10,7 +10,8 @@ import {
 } from '../auth'
 import { useAuth } from '../AuthProvider'
 import { LANGS, t } from '../i18n'
-import { formatCode, lookupByCode, normalizeCode } from '../invite'
+import { ApiError, apiLookupCode } from '../api'
+import { formatCode, normalizeCode } from '../invite'
 import { go } from '../router'
 import type { Lang } from '../types'
 
@@ -19,17 +20,26 @@ type Mode = 'login' | 'signup'
 function InviteCodeCard() {
   const [lang, setLang] = useState<Lang>('en')
   const [code, setCode] = useState('')
-  const [error, setError] = useState<'expired' | 'invalid' | null>(null)
+  const [error, setError] = useState<'expired' | 'invalid' | 'rate_limited' | 'network' | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    const result = lookupByCode(code)
-    if (!result.ok) {
-      setError(result.reason)
-      return
-    }
+    setBusy(true)
     setError(null)
-    go(`/join/${result.invite.token}`)
+    try {
+      const result = await apiLookupCode(code)
+      go(`/join/${result.token}`)
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.reason === 'expired' || err.status === 410) setError('expired')
+        else if (err.reason === 'rate_limited' || err.status === 429) setError('rate_limited')
+        else if (err.status === 0) setError('network')
+        else setError('invalid')
+      } else setError('network')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -68,10 +78,10 @@ function InviteCodeCard() {
         </label>
         {error && (
           <p className="text-sm text-danger leading-relaxed" role="alert">
-            {t(error === 'expired' ? 'inviteExpired' : 'inviteInvalid', lang)}
+            {t(error === 'expired' ? 'inviteExpired' : error === 'rate_limited' ? 'inviteRateLimited' : error === 'network' ? 'inviteNetwork' : 'inviteInvalid', lang)}
           </p>
         )}
-        <Button type="submit" className="w-full" disabled={normalizeCode(code).length !== 6}>
+        <Button type="submit" className="w-full" disabled={busy || normalizeCode(code).length !== 6}>
           {t('join', lang)}
         </Button>
       </form>
@@ -124,12 +134,17 @@ export function Auth() {
     }
   }
 
-  function onGoogleSubmit(e: FormEvent) {
+  async function onGoogleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    const result = isLogin ? signInWithGoogleEmail(googleEmail) : signUpWithGoogleEmail(googleEmail)
-    if (!result.ok) setError(result.error)
-    else succeed(result.account)
+    setBusy(true)
+    try {
+      const result = isLogin ? await signInWithGoogleEmail(googleEmail) : await signUpWithGoogleEmail(googleEmail)
+      if (!result.ok) setError(result.error)
+      else succeed(result.account)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -202,12 +217,12 @@ export function Auth() {
                     required
                   />
                 </label>
-                <Button type="submit" className="w-full">
+                <Button type="submit" className="w-full" disabled={busy}>
                   {isLogin ? '用呢個電郵登入' : '用呢個電郵開戶'}
                 </Button>
               </form>
             )}
-            <p className="text-xs text-soft leading-relaxed">示範版帳戶存喺呢部裝置，未接駁 Google 官方驗證。</p>
+            <p className="text-xs text-soft leading-relaxed">呢個唔係 Google 官方登入。你輸入嘅電郵唔會向 Google 驗證，只係用嚟開或開啟呢個帳戶。</p>
           </section>
 
           <div className="my-6 flex items-center gap-3 text-xs text-soft">
@@ -283,7 +298,7 @@ export function Auth() {
         </div>
 
         <p className="mt-6 text-center text-xs text-soft leading-relaxed text-balance">
-          帳戶同密碼只存喺呢部裝置嘅瀏覽器，唔會傳到伺服器。重新整理之後仍然保持登入。
+          帳戶保存在伺服器，呢部裝置會記住登入狀態。重新整理之後仍然保持登入。
         </p>
       </div>
     </div>

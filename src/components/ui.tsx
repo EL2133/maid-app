@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Lang, Media, ML, TaskStatus } from '../types'
 import { STATUS, t } from '../i18n'
+import { mediaUrlWithToken } from '../api'
+import { useAuth } from '../AuthProvider'
 import { embedUrl, sessionBlobs, tr } from '../util'
 
 export function StatusBadge({ status, lang = 'zh', big }: { status: TaskStatus; lang?: Lang; big?: boolean }) {
@@ -100,6 +102,7 @@ export function MLText({ ml, lang, className = '', as: Tag = 'span' }: { ml: ML;
 }
 
 export function VideoBox({ media, lang = 'zh', compact }: { media?: Media; lang?: Lang; compact?: boolean }) {
+  const { token } = useAuth()
   const h = compact ? 'aspect-video' : 'aspect-video'
   if (!media || (media.kind === 'url' && !media.url)) {
     return (
@@ -121,7 +124,7 @@ export function VideoBox({ media, lang = 'zh', compact }: { media?: Media; lang?
       </div>
     )
   }
-  const url = media.url!
+  const url = mediaUrlWithToken(media.url, token) || media.url!
   const embed = embedUrl(url)
   if (embed) {
     return <iframe className={`${h} w-full rounded-[2px] bg-ink`} src={embed} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen title="video" />
