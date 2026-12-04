@@ -334,15 +334,18 @@ function StepEditor(p: {
               </div>
             ) : (
               <div className="space-y-2">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label className="flex items-center justify-center gap-2 min-h-12 rounded-[2px] border border-dashed border-hairline px-3 text-sm text-ink cursor-pointer hover:bg-paper">
-                    🎥 即時錄影
-                    <input type="file" accept="video/*" capture="environment" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.currentTarget.value = '' }} />
-                  </label>
-                  <label className="flex items-center justify-center gap-2 min-h-12 rounded-[2px] border border-dashed border-hairline px-3 text-sm text-ink cursor-pointer hover:bg-paper">
-                    從相簿上載
-                    <input type="file" accept="video/*" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.currentTarget.value = '' }} />
-                  </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="grid gap-2 sm:grid-cols-2 flex-1 min-w-[12rem]">
+                    <label className="flex items-center justify-center gap-2 min-h-12 rounded-[2px] border border-dashed border-hairline px-3 text-sm text-ink cursor-pointer hover:bg-paper">
+                      🎥 即時錄影
+                      <input type="file" accept="video/*" capture="environment" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.currentTarget.value = '' }} />
+                    </label>
+                    <label className="flex items-center justify-center gap-2 min-h-12 rounded-[2px] border border-dashed border-hairline px-3 text-sm text-ink cursor-pointer hover:bg-paper">
+                      從相簿上載
+                      <input type="file" accept="video/*" className="sr-only" onChange={(e) => { onFile(e.target.files?.[0]); e.currentTarget.value = '' }} />
+                    </label>
+                  </div>
+                  <p className="text-xs text-soft shrink-0">App 建議嘅每步 30–60 秒短片</p>
                 </div>
                 <p className="text-xs text-soft">手機同 iPad：「即時錄影」會開相機；「從相簿上載」會開相簿揀已拍好嘅片。影片會上傳到伺服器，姐姐喺另一部裝置都可以睇。每段上限約 80 MB，建議 30–60 秒。</p>
               </div>
