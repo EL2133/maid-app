@@ -49,7 +49,7 @@ export function EmployerApp({ route }: { route: string[] }) {
           </button>
         </div>
       }
-      footer={<div className="hidden lg:block text-xs text-soft px-2">示範版 v1.2 · 資料存於本機</div>}
+      footer={<div className="hidden lg:block text-xs text-soft px-2">家務好溝通 · 家庭資料會同步</div>}
     >
       {tab === 'today' && <EmployerToday date={date} setDate={setDate} />}
       {tab === 'tasks' && <Library selectedId={route[1]} date={date} />}

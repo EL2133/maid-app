@@ -168,7 +168,7 @@ export function Toast({
     return () => window.clearTimeout(t)
   }, [message, actionLabel, onDismiss])
   return (
-    <div className="fixed inset-x-0 bottom-24 md:bottom-6 z-[60] flex justify-center px-4 pointer-events-none" role="status">
+    <div className="fixed inset-x-0 z-[60] flex justify-center px-4 pointer-events-none bottom-[calc(6.75rem+env(safe-area-inset-bottom,0px))] md:bottom-6" role="status">
       <div className="pointer-events-auto flex max-w-md w-full items-center gap-3 rounded-[2px] bg-ink text-paper px-4 py-3">
         <span className="flex-1 text-sm font-medium leading-snug">{message}</span>
         {actionLabel && onAction && (

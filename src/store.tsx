@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ApiError, apiGetHousehold, apiPutHousehold, apiResetHousehold } from './api'
+import { isHelperAccount } from './auth'
 import { useAuth } from './AuthProvider'
 import { createSeed } from './seed'
 import type { AppData, DayTask, Lang, ProblemReply, ProblemReport, Role, TaskStatus, TaskTemplate, TimetableSlot, WeekdayPlanItem } from './types'
@@ -119,7 +120,7 @@ interface Store {
 const Ctx = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const { account, token } = useAuth()
+  const { account, token, invalidateSession } = useAuth()
   const [data, setData] = useState<AppData>(EMPTY_DATA)
   const [role, setRoleState] = useState<Role | null>(() => (sessionStorage.getItem(ROLE_KEY) as Role | null) ?? null)
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle')
@@ -133,6 +134,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   accountRef.current = account
   const savingRef = useRef(false)
   const pendingRef = useRef(false)
+  const dirtyRef = useRef(false)
   const saveTimer = useRef<number>(0)
   const applyingRemote = useRef(false)
 
@@ -147,11 +149,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       const res = await apiPutHousehold(t, snapshot, base)
       updatedAtRef.current = res.updatedAt
+      dirtyRef.current = false
       writeCache(acc.id, snapshot, res.updatedAt)
       setSyncStatus('online')
       setSyncError(null)
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409 && e.data) {
+      if (e instanceof ApiError && e.status === 401) {
+        invalidateSession('登入已過期，請重新登入')
+      } else if (e instanceof ApiError && e.status === 409 && e.data) {
+        dirtyRef.current = false
         applyingRemote.current = true
         const next = normalize(e.data as AppData)
         updatedAtRef.current = e.updatedAt ?? updatedAtRef.current
@@ -161,20 +167,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setSyncStatus('online')
         setSyncError('已有其他裝置嘅新改動，已重新載入。請再試一次剛才嘅操作。')
       } else {
+        dirtyRef.current = true
+        pendingRef.current = true
         setSyncStatus('offline')
         setSyncError(e instanceof ApiError ? e.message : '儲存失敗，請檢查網絡後再試')
       }
     } finally {
       savingRef.current = false
-      if (pendingRef.current) {
-        window.clearTimeout(saveTimer.current)
-        saveTimer.current = window.setTimeout(() => { void flushSave() }, 250)
-      }
     }
-  }, [])
+  }, [invalidateSession])
 
   const scheduleSave = useCallback(() => {
     if (!tokenRef.current) return
+    dirtyRef.current = true
     pendingRef.current = true
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => { void flushSave() }, 280)
@@ -200,6 +205,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     try {
       const res = await apiGetHousehold(t)
+      if (dirtyRef.current || pendingRef.current || savingRef.current) {
+        setSyncStatus('online')
+        return
+      }
       applyingRemote.current = true
       const next = normalize(res.data)
       updatedAtRef.current = res.updatedAt
@@ -209,6 +218,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSyncStatus('online')
       setSyncError(null)
     } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        invalidateSession('登入已過期，請重新登入')
+        return
+      }
       if (cached) {
         setSyncStatus('offline')
         setSyncError('連唔到伺服器，而家顯示上次同步嘅資料。改動可能唔會傳到另一部裝置。')
@@ -218,7 +231,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setSyncError(e instanceof ApiError ? e.message : '連唔到伺服器，家庭資料暫時載入唔到。')
       }
     }
-  }, [])
+  }, [invalidateSession])
 
   useEffect(() => {
     void loadRemote()
@@ -230,9 +243,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const t = tokenRef.current
       const acc = accountRef.current
       if (!t || !acc) return
-      if (savingRef.current || pendingRef.current) return
+      if (savingRef.current) return
+      if (pendingRef.current || dirtyRef.current) {
+        void flushSave()
+        return
+      }
       try {
         const res = await apiGetHousehold(t)
+        if (dirtyRef.current || pendingRef.current || savingRef.current) return
         if (res.updatedAt > updatedAtRef.current) {
           applyingRemote.current = true
           const next = normalize(res.data)
@@ -242,8 +260,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           writeCache(acc.id, next, res.updatedAt)
         }
         setSyncStatus('online')
-        if (syncError && syncError.startsWith('連唔到')) setSyncError(null)
-      } catch {
+        setSyncError(null)
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          invalidateSession('登入已過期，請重新登入')
+          return
+        }
         setSyncStatus((s) => (s === 'loading' ? s : 'offline'))
       }
     }
@@ -254,13 +276,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       window.clearInterval(id)
       document.removeEventListener('visibilitychange', onVis)
     }
-  }, [syncError])
+  }, [flushSave, invalidateSession])
 
   const setRole = useCallback((r: Role | null) => {
     if (r) sessionStorage.setItem(ROLE_KEY, r)
     else sessionStorage.removeItem(ROLE_KEY)
     setRoleState(r)
   }, [])
+
+  const prevAccountRef = useRef(account)
+  useEffect(() => {
+    const prev = prevAccountRef.current
+    prevAccountRef.current = account
+    if (!account) {
+      setRole(null)
+      return
+    }
+    if (isHelperAccount(account)) {
+      setRole('helper')
+      return
+    }
+    if (prev && isHelperAccount(prev) && !isHelperAccount(account)) {
+      setRole('employer')
+    }
+  }, [account, setRole])
 
   const mutate = useCallback((fn: (d: AppData) => AppData) => {
     setData((d) => {
@@ -541,9 +580,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       syncStatus,
       syncError,
-      retrySync: () => { void loadRemote() },
+      retrySync: () => {
+        if (dirtyRef.current || pendingRef.current) void flushSave()
+        void loadRemote()
+      },
     }
-  }, [data, role, setRole, mutate, syncStatus, syncError, loadRemote])
+  }, [data, role, setRole, mutate, syncStatus, syncError, loadRemote, flushSave])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

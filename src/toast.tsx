@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Toast } from './components/ui'
 
 type ToastState = { message: string; actionLabel?: string; onAction?: () => void }
@@ -15,6 +15,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const dismiss = useCallback(() => setState(null), [])
   const toast = useCallback((message: string, opts?: { actionLabel?: string; onAction?: () => void }) => {
     setState({ message, actionLabel: opts?.actionLabel, onAction: opts?.onAction })
+  }, [])
+  useEffect(() => {
+    const onRoute = () => setState(null)
+    window.addEventListener('hashchange', onRoute)
+    return () => window.removeEventListener('hashchange', onRoute)
   }, [])
   return (
     <Ctx.Provider value={{ toast, dismiss }}>

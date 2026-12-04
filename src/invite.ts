@@ -35,17 +35,9 @@ export function isInviteFresh(invite: Invite, now = Date.now()): boolean {
 
 export type InviteLookup = { ok: true; token: string; expiresAt: number } | { ok: false; reason: 'invalid' | 'expired' | 'rate_limited' | 'network' }
 
-export function buildInviteUrl(token: string, loc: Pick<Location, 'href' | 'hostname'> = window.location): string {
-  const host = 'hostname' in loc ? loc.hostname : ''
-  const isLocal = !host || host === 'localhost' || host === '127.0.0.1' || host === '::1'
-  if (isLocal) return `${PUBLIC_APP_URL}#/join/${token}`
-  try {
-    const url = new URL(loc.href)
-    url.hash = `/join/${token}`
-    return url.toString()
-  } catch {
-    return `${PUBLIC_APP_URL}#/join/${token}`
-  }
+/** Always the public GitHub Pages URL, so a copied link works on the helper's phone. */
+export function buildInviteUrl(token: string): string {
+  return `${PUBLIC_APP_URL}#/join/${token}`
 }
 
 export function formatCountdown(ms: number): string {

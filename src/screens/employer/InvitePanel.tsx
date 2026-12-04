@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, apiCreateInvite, apiGetInvite } from '../../api'
 import { useAuth } from '../../AuthProvider'
 import { IconRefresh } from '../../components/icons'
@@ -13,6 +13,7 @@ export function InvitePanel() {
   const [now, setNow] = useState(() => Date.now())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const loadingRef = useRef(false)
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000)
@@ -20,7 +21,8 @@ export function InvitePanel() {
   }, [])
 
   const load = useCallback(async () => {
-    if (!token) return
+    if (!token || loadingRef.current) return
+    loadingRef.current = true
     try {
       const res = await apiGetInvite(token)
       if (res.invite) setInvite(res.invite)
@@ -31,6 +33,8 @@ export function InvitePanel() {
       setError(null)
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '連唔到伺服器，載入唔到邀請碼')
+    } finally {
+      loadingRef.current = false
     }
   }, [token])
 

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { HouseLogo } from '../components/Logo'
 import { Button } from '../components/ui'
 import {
@@ -8,7 +8,7 @@ import {
   signUpWithGoogleEmail,
   signUpWithPassword,
 } from '../auth'
-import { useAuth } from '../AuthProvider'
+import { AUTH_NOTICE_KEY, useAuth } from '../AuthProvider'
 import { LANGS, t } from '../i18n'
 import { ApiError, apiLookupCode } from '../api'
 import { formatCode, normalizeCode } from '../invite'
@@ -92,6 +92,20 @@ function InviteCodeCard() {
 
 export function Auth() {
   const { setAccount } = useAuth()
+  const [notice, setNotice] = useState<string | null>(() => {
+    try {
+      const msg = sessionStorage.getItem(AUTH_NOTICE_KEY)
+      if (msg) sessionStorage.removeItem(AUTH_NOTICE_KEY)
+      return msg
+    } catch {
+      return null
+    }
+  })
+  useEffect(() => {
+    if (!notice) return
+    const id = window.setTimeout(() => setNotice(null), 8000)
+    return () => window.clearTimeout(id)
+  }, [notice])
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -157,6 +171,12 @@ export function Auth() {
           <h1 className="text-3xl md:text-4xl font-bold font-serif tracking-tight">家務好溝通</h1>
           <p className="mt-3 text-soft text-lg text-balance">僱主登入或開戶；工人姐姐用邀請碼或邀請連結加入</p>
         </div>
+
+        {notice && (
+          <p className="mb-5 rounded-[2px] border border-danger bg-raised px-4 py-3 text-sm text-danger leading-relaxed" role="status">
+            {notice}
+          </p>
+        )}
 
         <InviteCodeCard />
 
@@ -298,7 +318,7 @@ export function Auth() {
         </div>
 
         <p className="mt-6 text-center text-xs text-soft leading-relaxed text-balance">
-          帳戶保存在伺服器，呢部裝置會記住登入狀態。重新整理之後仍然保持登入。
+          帳戶保存在伺服器，呢部裝置會記住登入狀態。重新整理之後仍然保持登入。如果之前只係喺呢部瀏覽器嘅示範版開過帳戶，嗰啲舊帳戶而家要用「開戶」重新建立。
         </p>
       </div>
     </div>

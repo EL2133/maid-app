@@ -102,6 +102,7 @@ export function Login() {
         <div className="mt-10 rounded-[2px] bg-raised border border-hairline p-5 text-sm text-soft space-y-1">
           <div className="font-semibold text-ink">帳戶同家庭資料</div>
           <p>帳戶、邀請同家務資料會儲存在伺服器。僱主電腦同姐姐手機加入同一個家庭之後，改動會同步。</p>
+          <p>如果之前只係喺呢部瀏覽器嘅示範版開過帳戶，嗰啲舊帳戶未有搬到伺服器，要用「開戶」重新建立，再邀請姐姐加入。</p>
           <p>呢部裝置會記住登入狀態。重設示範資料只會還原呢個家庭嘅任務同時間表，唔會刪除帳戶。</p>
           <p>工人姐姐用邀請碼或邀請連結加入，唔使開電郵帳戶。邀請 5 分鐘後失效，需要僱主重新整理。</p>
           <p>「用 Google 電郵」只係輸入電郵，唔係 Google 官方登入，伺服器唔會向 Google 驗證呢個電郵。</p>
