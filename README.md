@@ -1,4 +1,4 @@
-# 家務好溝通 · Household Helper Communication — v1.3 Demo
+# 家務好溝通 · Household Helper Communication — v1.4 Demo
 
 **試用（手機 / 電腦都可以打開）：** https://el2133.github.io/maid-app/
 
@@ -22,8 +22,9 @@ Requires Node 20.19+ (or 22+).
 ## Demo tips
 
 - **Accounts are device-local (demo, not a server).** Before picking a role you 登入 or 開戶 with a Google email address (typed locally — not official Google verification) or with email + password. Passwords are stored as SHA-256 hashes. The signed-in session is kept in `localStorage`, so a refresh stays signed in. 登出 clears the session and the chosen role.
-- After sign-in, pick **僱主 Ethan** or **工人姐姐 Maria**. Helpers pick their language first (中文 / English / Tagalog / Bahasa Indonesia).
-- **Two tabs = two people.** The role is stored per tab (sessionStorage) and the data is shared (localStorage), so you can open one tab as the employer and another as the helper. Changes sync live through the `storage` event. Accounts also live in `localStorage` on that browser only.
+- After an employer signs in, pick **僱主 Ethan** to enter the employer app. On **我的**, use **邀請工人姐姐** to get a 6-digit code and invite link (both expire after 5 minutes; tap the refresh button beside the code to issue a new pair and immediately invalidate the old ones).
+- A helper joins from the sign-in page by entering the code, or by opening the invite link (`#/join/<token>`). They do **not** need an email account. After a valid invite they pick a language (English / Tagalog / Bahasa Indonesia / 中文), then go straight to the helper 今日 screen — no employer/helper role picker. That device stays signed in as the helper across refresh. Later expiry of the invite does **not** log them out. If they sign out, clear site data, or use a new device, they need a currently valid invite.
+- **Two tabs = two people (same browser only).** The employer's email session and the helper's invite session are stored separately in `localStorage`. Open one tab as the employer and another as the helper (via invite). Changes to tasks sync live through the `storage` event. This does **not** work across two devices until there is a server.
 - **Refreshing keeps your data.** To start over, use 「重設示範資料」 on the role-picker screen or the employer's 我的 page. That resets tasks and timetable only — it does **not** delete accounts.
 - Seed household "Law 家": 3 tasks today (洗衫, 抹客廳窗, 煮晚飯) in three time slots, plus 帶 Lucky 散步 in the task library. The window task already has an open「缺少用品」report, so you can try the employer's quick replies straight away. Sunday is the rest day.
 
@@ -42,6 +43,11 @@ See `.impeccable/critique/v1.1-upgrades.md`.
 
 ## v1.3
 - Device-local **登入 / 開戶** before the role picker: Google email (local only, no official Google OAuth) or email + password. Session persists in `localStorage`. 「重設示範資料」 does not delete accounts.
+
+## v1.4
+- **邀請工人姐姐** on the employer's 我的 page: 6-digit code + invite link, 5-minute shared expiry, small refresh button beside the code, countdown / expired state. Refresh issues a new code and link and invalidates the previous pair. Invites are not single-use within the 5 minutes.
+- Helpers join with the code on the sign-in page or via `#/join/<token>`, pick a language, then land on 今日 with the role locked to helper. An expired or replaced code/link shows a clear error. An already-joined helper stays signed in after the invite expires.
+- Demo limitation remains: accounts and invites live only in that browser's `localStorage`. Real cross-device joining still needs a server.
 
 ## Screens
 
@@ -81,7 +87,7 @@ URLs are hash routes, so deep links work on any device.
 Statuses are derived: all steps done → 做好咗, open report → 有問題, some steps done → 進行中. Completion time is kept only as 上午/下午/傍晚 (no timestamps shown).
 
 ## Demo limitations / stubs
-- No backend, official Google OAuth, push notifications, PWA/offline, or real cross-device sync. Login is a device-local demo (accounts stay in that browser). Live task sync only works between tabs in the same browser.
+- No backend, official Google OAuth, push notifications, PWA/offline, or real cross-device sync. Login and helper invites are a device-local demo (accounts and invite codes stay in that browser). A helper on another phone cannot join the household created on the employer's computer until there is a server. Live task sync only works between tabs in the same browser.
 - Uploaded videos are previewable only in the same session. After a refresh only the file name is kept (shown as a placeholder card).
 - Machine translation is a stub: seed content includes hand-written EN/TL/ID; new content falls back to the Chinese original with a "translation coming soon" label (employers can type translations manually). Helper UI strings are demo translations and need native-speaker review.
 - Optional photos in reports are still UI stubs; voice stub replaced by quick note chips in v1.1.
@@ -92,14 +98,16 @@ Statuses are derived: all steps done → 做好咗, open report → 有問題, s
 src/
   main.tsx, App.tsx          # entry + account gate + role-based routing
   router.ts                  # tiny hash router
-  auth.ts, AuthProvider.tsx  # device-local accounts + session (SHA-256 passwords, no server)
+  auth.ts, AuthProvider.tsx  # device-local accounts + employer/helper sessions (SHA-256 passwords, no server)
+  invite.ts                  # 6-digit / link invites with 5-minute expiry (localStorage only)
   store.tsx                  # React context + localStorage persistence + cross-tab sync
   seed.ts                    # sample household / tasks / steps / report
   i18n.ts                    # helper UI strings (zh/en/tl/id), statuses, reasons, quick replies, TTS
   types.ts, util.ts
   components/                # AppShell (tabs/rail/sidebar), DateStrip, ReportCard, ui primitives
-  screens/Auth.tsx           # 登入 / 開戶
-  screens/Login.tsx          # role picker after sign-in
+  screens/Auth.tsx           # helper invite-code entry + employer 登入 / 開戶
+  screens/JoinInvite.tsx     # invite link: language picker or expired/invalid state
+  screens/Login.tsx          # role picker after employer sign-in
   screens/employer/          # EmployerApp, Today, Library (+ step editor), Schedule, Me
   screens/helper/            # HelperApp, Today (家務屏), TaskDetail, StepView, ProblemSheet, Schedule, Me
 ```

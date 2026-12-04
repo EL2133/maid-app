@@ -3,6 +3,7 @@ import { useStore } from '../../store'
 import { Button, Card } from '../../components/ui'
 import { LANGS } from '../../i18n'
 import { go } from '../../router'
+import { InvitePanel } from './InvitePanel'
 
 export function EmployerMe() {
   const { data, employer, helper, setRole, resetDemo } = useStore()
@@ -31,10 +32,10 @@ export function EmployerMe() {
             </div>
           </div>
         </div>
-        <div className="rounded-[2px] bg-paper p-3 text-sm border border-hairline">
-          邀請碼（示範）：<span className="font-mono font-bold tracking-widest text-lg">482 913</span>
-          <div className="text-xs text-soft mt-1">正式版：姐姐用邀請連結或 6 位碼加入，唔使電郵。</div>
-        </div>
+      </Card>
+
+      <Card className="p-5">
+        <InvitePanel />
       </Card>
 
       <Card className="p-5 space-y-2">

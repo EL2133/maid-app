@@ -58,6 +58,16 @@ export function IconMe(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+/** Circular arrows for refreshing an invite code */
+export function IconRefresh(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Svg {...props}>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" {...stroke} />
+      <path d="M19.5 5.5v4.2h-4.2" {...stroke} />
+    </Svg>
+  )
+}
+
 const ICONS = {
   today: IconToday,
   tasks: IconLibrary,

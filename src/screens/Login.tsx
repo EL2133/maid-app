@@ -101,9 +101,10 @@ export function Login() {
 
         <div className="mt-10 rounded-[2px] bg-raised border border-hairline p-5 text-sm text-soft space-y-1">
           <div className="font-semibold text-ink">示範模式</div>
-          <p>示範任務資料存喺呢部裝置嘅瀏覽器（localStorage），重新整理都唔會唔見。</p>
-          <p>帳戶同登入狀態分開保存。重設示範資料只會還原任務同時間表，唔會刪除帳戶。</p>
-          <p>小貼士：開兩個分頁，一個揀僱主、一個揀姐姐，改動會即時同步。</p>
+          <p>示範任務資料、帳戶同邀請都只存喺呢部裝置嘅瀏覽器（localStorage），重新整理都唔會唔見。</p>
+          <p>帳戶同登入狀態分開保存。重設示範資料只會還原任務同時間表，唔會刪除帳戶或邀請。</p>
+          <p>工人姐姐用邀請碼或邀請連結加入，唔使開電郵帳戶。邀請 5 分鐘後失效，需要僱主重新整理。</p>
+          <p>示範限制：僱主電腦同姐姐手機之間而家加入唔到同一個家庭，真正跨裝置邀請需要伺服器。喺同一瀏覽器開兩個分頁可以試邀請流程。</p>
           <button
             className="mt-2 text-danger underline underline-offset-2 min-h-11"
             onClick={() => {

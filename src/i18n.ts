@@ -105,7 +105,22 @@ const S: Dict = {
   hideEmployerOriginal: { zh: '收埋原文', en: 'Hide original', tl: 'Itago ang orihinal', id: 'Sembunyikan asli' },
   speakReply: { zh: '🔊 讀出回覆', en: '🔊 Read reply aloud', tl: '🔊 Basahin ang sagot', id: '🔊 Bacakan balasan' },
   savedToast: { zh: '已儲存 ✓', en: 'Saved ✓', tl: 'Nai-save ✓', id: 'Tersimpan ✓' },
+  // helper invite / join
+  joinWithCode: { zh: '用邀請碼加入', en: 'Join with invite code', tl: 'Sumali gamit ang invite code', id: 'Masuk dengan kode undangan' },
+  inviteCode: { zh: '邀請碼', en: 'Invite code', tl: 'Invite code', id: 'Kode undangan' },
+  inviteCodeHint: { zh: '輸入僱主俾你嘅 6 位數字碼', en: 'Enter the 6-digit code from your employer', tl: 'Ilagay ang 6 na digit na code mula sa employer', id: 'Masukkan kode 6 digit dari majikanmu' },
+  join: { zh: '加入', en: 'Join', tl: 'Sumali', id: 'Gabung' },
+  inviteExpired: { zh: '呢個邀請碼或連結已過期。請僱主撳重新整理，再產生新嘅邀請。', en: 'This invite code or link has expired. Ask your employer to refresh and send a new one.', tl: 'Nag-expire na ang invite code o link. Hilingin sa employer na i-refresh at magpadala ng bago.', id: 'Kode atau tautan undangan sudah kedaluwarsa. Minta majikan menyegarkan dan mengirim yang baru.' },
+  inviteInvalid: { zh: '呢個邀請碼或連結無效。可能已經重新整理，請向僱主索取而家有效嘅邀請。', en: 'This invite code or link is not valid. It may have been refreshed. Ask your employer for a current invite.', tl: 'Hindi valid ang invite code o link. Maaaring na-refresh na. Hilingin sa employer ang kasalukuyang invite.', id: 'Kode atau tautan undangan tidak valid. Mungkin sudah diperbarui. Minta undangan yang berlaku sekarang kepada majikan.' },
+  backToSignIn: { zh: '返回登入頁', en: 'Back to sign in', tl: 'Bumalik sa pag-sign in', id: 'Kembali ke halaman masuk' },
+  backToHelperToday: { zh: '返回今日清單', en: "Back to today's list", tl: 'Bumalik sa listahan ngayon', id: 'Kembali ke daftar hari ini' },
+  chooseLangSub: { zh: '揀好之後會去今日清單。之後都可以喺「我的」再改語言。', en: "You'll go to today's list next. You can change language later in Me.", tl: 'Pupunta ka sa listahan ngayon. Puwede mo pang palitan ang wika sa Me.', id: 'Kamu akan ke daftar hari ini. Bahasa bisa diganti nanti di Saya.' },
+  continueToToday: { zh: '進入今日清單', en: "Go to today's list", tl: 'Pumunta sa listahan ngayon', id: 'Ke daftar hari ini' },
+  signOut: { zh: '登出', en: 'Sign out', tl: 'Mag-sign out', id: 'Keluar' },
+  signedInAs: { zh: '已登入：{name}', en: 'Signed in as {name}', tl: 'Naka-sign in bilang {name}', id: 'Masuk sebagai {name}' },
+  helperJoined: { zh: '已用邀請加入呢個家庭', en: 'Joined this household with an invite', tl: 'Sumali sa sambahayan gamit ang invite', id: 'Bergabung ke rumah ini dengan undangan' },
 }
+
 
 
 

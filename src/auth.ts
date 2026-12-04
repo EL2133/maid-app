@@ -1,12 +1,14 @@
 /** Device-local accounts (demo). Not a server, and not official Google sign-in. */
 
-export type AuthProviderKind = 'google' | 'password'
+export type AuthProviderKind = 'google' | 'password' | 'invite'
 
 export interface Account {
   id: string
   email: string
   displayName?: string
   provider: AuthProviderKind
+  /** Invite-created helper accounts are locked to the helper role. */
+  lockedRole?: 'helper'
   passwordHash?: string
   createdAt: number
 }
@@ -15,6 +17,7 @@ export type AuthResult = { ok: true; account: Account } | { ok: false; error: st
 
 const ACCOUNTS_KEY = 'helper-app:accounts:v1'
 const SESSION_KEY = 'helper-app:session:v1'
+const HELPER_SESSION_KEY = 'helper-app:helper-session:v1'
 
 export const AUTH_MSG = {
   invalidEmail: '請輸入正確嘅電郵地址',
@@ -61,14 +64,68 @@ function saveAccounts(accounts: Account[]) {
 
 export function findAccountByEmail(email: string): Account | undefined {
   const key = normalizeEmail(email)
+  if (!key) return undefined
   return loadAccounts().find((a) => a.email === key)
+}
+
+export function isHelperAccount(account: Account | null | undefined): boolean {
+  return !!account && (account.lockedRole === 'helper' || account.provider === 'invite')
+}
+
+export function findAccountById(id: string): Account | undefined {
+  return loadAccounts().find((a) => a.id === id)
+}
+
+export function getHelperSessionAccount(): Account | null {
+  try {
+    const id = localStorage.getItem(HELPER_SESSION_KEY)
+    if (!id) return null
+    const account = loadAccounts().find((a) => a.id === id) ?? null
+    return isHelperAccount(account) ? account : null
+  } catch {
+    return null
+  }
+}
+
+export function setHelperSession(accountId: string) {
+  localStorage.setItem(HELPER_SESSION_KEY, accountId)
+}
+
+export function clearHelperSession() {
+  localStorage.removeItem(HELPER_SESSION_KEY)
+}
+
+/** Create or reuse the employer-made helper account (no email required). */
+export function ensureHelperInviteAccount(displayName?: string): Account {
+  const accounts = loadAccounts()
+  const existing = accounts.find((a) => isHelperAccount(a))
+  const name = displayName?.trim()
+  if (existing) {
+    if (name && existing.displayName !== name) {
+      existing.displayName = name
+      saveAccounts(accounts)
+    }
+    return existing
+  }
+  const account: Account = {
+    id: newId(),
+    email: '',
+    provider: 'invite',
+    lockedRole: 'helper',
+    createdAt: Date.now(),
+    ...(name ? { displayName: name } : {}),
+  }
+  accounts.push(account)
+  saveAccounts(accounts)
+  return account
 }
 
 export function getSessionAccount(): Account | null {
   try {
     const id = localStorage.getItem(SESSION_KEY)
     if (!id) return null
-    return loadAccounts().find((a) => a.id === id) ?? null
+    const account = loadAccounts().find((a) => a.id === id) ?? null
+    return account && !isHelperAccount(account) ? account : null
   } catch {
     return null
   }

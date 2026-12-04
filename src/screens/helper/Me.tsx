@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isHelperAccount } from '../../auth'
 import { useAuth } from '../../AuthProvider'
 import { useStore } from '../../store'
 import { Button, Card } from '../../components/ui'
@@ -21,7 +22,13 @@ export function HelperMe({ font, setFont }: { font: number; setFont: (n: number)
         <div>
           <div className="text-2xl font-bold">{helper.name}</div>
           <div className="text-soft">{data.household.name}</div>
-          {account && <div className="text-sm text-soft mt-1">已登入：{account.email}</div>}
+          {account && (
+            <div className="text-sm text-soft mt-1">
+              {isHelperAccount(account)
+                ? t('helperJoined', lang)
+                : t('signedInAs', lang, { name: account.displayName || account.email })}
+            </div>
+          )}
         </div>
       </Card>
 
@@ -118,16 +125,18 @@ export function HelperMe({ font, setFont }: { font: number; setFont: (n: number)
         </div>
       </Card>
 
-      <Button
-        variant="secondary"
-        className="w-full"
-        onClick={() => {
-          setRole(null)
-          go('/')
-        }}
-      >
-        🔄 {t('switchRole', lang)}
-      </Button>
+      {!isHelperAccount(account) && (
+        <Button
+          variant="secondary"
+          className="w-full"
+          onClick={() => {
+            setRole(null)
+            go('/')
+          }}
+        >
+          🔄 {t('switchRole', lang)}
+        </Button>
+      )}
       <Button
         variant="secondary"
         className="w-full"
@@ -137,7 +146,7 @@ export function HelperMe({ font, setFont }: { font: number; setFont: (n: number)
           go('/')
         }}
       >
-        登出
+        {t('signOut', lang)}
       </Button>
       <ProblemSheet open={tell} onClose={() => setTell(false)} />
     </div>

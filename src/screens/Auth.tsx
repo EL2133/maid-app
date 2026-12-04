@@ -9,9 +9,76 @@ import {
   signUpWithPassword,
 } from '../auth'
 import { useAuth } from '../AuthProvider'
+import { LANGS, t } from '../i18n'
+import { formatCode, lookupByCode, normalizeCode } from '../invite'
 import { go } from '../router'
+import type { Lang } from '../types'
 
 type Mode = 'login' | 'signup'
+
+function InviteCodeCard() {
+  const [lang, setLang] = useState<Lang>('en')
+  const [code, setCode] = useState('')
+  const [error, setError] = useState<'expired' | 'invalid' | null>(null)
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    const result = lookupByCode(code)
+    if (!result.ok) {
+      setError(result.reason)
+      return
+    }
+    setError(null)
+    go(`/join/${result.invite.token}`)
+  }
+
+  return (
+    <div className="rounded-[2px] bg-raised border border-hairline p-5 md:p-6 mb-5">
+      <h2 className="font-semibold text-ink text-lg">{t('joinWithCode', lang)}</h2>
+      <p className="text-sm text-soft mt-1">{t('inviteCodeHint', lang)}</p>
+      <div className="grid grid-cols-2 gap-2 mt-3 mb-4">
+        {LANGS.map((l) => (
+          <button
+            key={l.code}
+            type="button"
+            onClick={() => setLang(l.code)}
+            className={`min-h-11 rounded-[2px] px-3 text-left border text-sm ${lang === l.code ? 'border-indigo font-semibold text-indigo' : 'border-hairline hover:border-ink'}`}
+          >
+            {l.flag} {l.native}
+          </button>
+        ))}
+      </div>
+      <form onSubmit={onSubmit} className="space-y-3">
+        <label className="block">
+          <span className="text-sm font-semibold text-soft">{t('inviteCode', lang)}</span>
+          <input
+            className="input mt-1 font-mono tracking-[0.35em] text-center text-xl font-bold"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9 ]*"
+            maxLength={7}
+            placeholder="000 000"
+            value={formatCode(code)}
+            onChange={(e) => {
+              setCode(normalizeCode(e.target.value))
+              setError(null)
+            }}
+            aria-invalid={error ? true : undefined}
+          />
+        </label>
+        {error && (
+          <p className="text-sm text-danger leading-relaxed" role="alert">
+            {t(error === 'expired' ? 'inviteExpired' : 'inviteInvalid', lang)}
+          </p>
+        )}
+        <Button type="submit" className="w-full" disabled={normalizeCode(code).length !== 6}>
+          {t('join', lang)}
+        </Button>
+      </form>
+    </div>
+  )
+}
+
 
 export function Auth() {
   const { setAccount } = useAuth()
@@ -73,10 +140,13 @@ export function Auth() {
             <HouseLogo size={72} />
           </div>
           <h1 className="text-3xl md:text-4xl font-bold font-serif tracking-tight">家務好溝通</h1>
-          <p className="mt-3 text-soft text-lg text-balance">登入或開戶之後，再揀僱主定工人姐姐</p>
+          <p className="mt-3 text-soft text-lg text-balance">僱主登入或開戶；工人姐姐用邀請碼或邀請連結加入</p>
         </div>
 
+        <InviteCodeCard />
+
         <div className="rounded-[2px] bg-raised border border-hairline p-5 md:p-6">
+          <p className="text-sm text-soft mb-4">僱主請用下面嘅電郵登入或開戶。工人姐姐用上面嘅邀請碼或邀請連結即可。</p>
           <div className="grid grid-cols-2 gap-2 mb-6" role="tablist" aria-label="登入或開戶">
             <button
               type="button"
