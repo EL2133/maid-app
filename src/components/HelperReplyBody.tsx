@@ -4,7 +4,7 @@ import { QUICK_REPLIES, canSpeak, speak, t } from '../i18n'
 import { translateEmployerText } from '../translateReply'
 import { Button } from './ui'
 
-/** Renders an employer reply for the helper: quick-key label + demo-translated free text + TTS */
+/** Renders an employer reply for the helper: quick-key label + stored/phrase-map translation + TTS */
 export function HelperReplyBody({ reply, lang, className = '' }: { reply: ProblemReply; lang: Lang; className?: string }) {
   const [showOrig, setShowOrig] = useState(false)
 
@@ -15,7 +15,7 @@ export function HelperReplyBody({ reply, lang, className = '' }: { reply: Proble
     quickLabel = QUICK_REPLIES.thanks.label[lang]
   }
 
-  const tr = translateEmployerText(reply.text, lang)
+  const tr = translateEmployerText(reply.text, lang, reply.textML)
   const displayFree = showOrig ? tr.original : tr.text
   const speakText = [quickLabel, displayFree].filter(Boolean).join('. ')
 

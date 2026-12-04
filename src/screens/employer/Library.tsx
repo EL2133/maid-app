@@ -11,6 +11,21 @@ import type { Media, ML, Step, TaskTemplate } from '../../types'
 
 const ICONS = ['🧹', '🧺', '🪟', '🍳', '🍲', '🛁', '🛏️', '🐶', '🌱', '🧽', '🗑️', '👶', '👵', '🛒', '👕', '🍽️']
 
+
+function sourceInputValue(ml: ML): string {
+  if (ml._sourceLang === 'en') return ml.en || ml.zh || ''
+  return ml.zh || ''
+}
+
+function setSourceInput(ml: ML, value: string) {
+  ml.zh = value
+  // Re-detect on next save; clear stale English mirror when employer retypes
+  delete ml._sourceLang
+  if (ml.en && ml._src?.en === 'manual' && /[A-Za-z]/.test(ml.en) && !/[一-鿿]/.test(ml.en)) {
+    // keep prior en until save reassigns; no-op
+  }
+}
+
 export function Library({ selectedId, date }: { selectedId?: string; date: string }) {
   const { data, newTemplate } = useStore()
   const [q, setQ] = useState('')
@@ -75,7 +90,7 @@ export function Library({ selectedId, date }: { selectedId?: string; date: strin
 }
 
 function Editor({ initial, date }: { initial: TaskTemplate; date: string }) {
-  const { saveTemplate, deleteTemplate, addDayTask, tasksFor, isRestDay, slotsFor } = useStore()
+  const { data, saveTemplate, deleteTemplate, addDayTask, tasksFor, isRestDay, slotsFor } = useStore()
   const { toast } = useToast()
   const [d, setD] = useState<TaskTemplate>(() => structuredClone(initial))
   const [dirty, setDirty] = useState(false)
@@ -83,6 +98,10 @@ function Editor({ initial, date }: { initial: TaskTemplate; date: string }) {
   const [showTr, setShowTr] = useState(false)
   const dRef = useRef(d)
   dRef.current = d
+  const live = data.templates.find((t) => t.id === initial.id)
+  useEffect(() => {
+    if (!dirty && live) setD(structuredClone(live))
+  }, [live, dirty])
 
   const set = (fn: (x: TaskTemplate) => void) => {
     setD((prev) => {
@@ -139,10 +158,10 @@ function Editor({ initial, date }: { initial: TaskTemplate; date: string }) {
           ))}
         </div>
         <Field label="事項名稱">
-          <input value={d.title.zh} onChange={(e) => set((x) => void (x.title.zh = e.target.value))} className="input text-lg font-semibold" />
+          <input value={sourceInputValue(d.title)} onChange={(e) => set((x) => void setSourceInput(x.title, e.target.value))} className="input text-lg font-semibold" />
         </Field>
         <Field label="簡單講解（可選）">
-          <textarea value={d.description.zh} onChange={(e) => set((x) => void (x.description.zh = e.target.value))} rows={2} className="input" placeholder="例如：只抹入面，安全第一" />
+          <textarea value={sourceInputValue(d.description)} onChange={(e) => set((x) => void setSourceInput(x.description, e.target.value))} rows={2} className="input" placeholder="例如：只抹入面，安全第一（亦可寫英文）" />
         </Field>
         <Field label="大約要幾耐（分鐘，可選）">
           <input type="number" min={0} value={d.estMinutes ?? ''} onChange={(e) => set((x) => void (x.estMinutes = e.target.value ? Number(e.target.value) : undefined))} className="input w-32" />
@@ -152,11 +171,46 @@ function Editor({ initial, date }: { initial: TaskTemplate; date: string }) {
             🌐 {showTr ? '收埋' : '睇／改'}翻譯（English / Tagalog / Indonesia）
           </button>
           {showTr && (
-            <div className="mt-2 grid gap-2 md:grid-cols-3">
-              {(['en', 'tl', 'id'] as const).map((l) => (
-                <input key={l} value={d.title[l] ?? ''} placeholder={`${l.toUpperCase()}：${d.title.zh}`} onChange={(e) => set((x) => void (x.title[l] = e.target.value))} className="input text-sm" />
-              ))}
-              <p className="md:col-span-3 text-xs text-soft">示範版：可以人手輸入譯文。正式版會喺儲存時自動翻譯，你再修正。</p>
+            <div className="mt-2 space-y-3">
+              <div>
+                <div className="text-xs font-semibold text-soft mb-1">事項名稱譯文</div>
+                <div className="grid gap-2 md:grid-cols-3">
+                  {(['en', 'tl', 'id'] as const).map((l) => (
+                    <input
+                      key={l}
+                      value={d.title[l] ?? ''}
+                      placeholder={`${l.toUpperCase()}：${d.title.zh}`}
+                      onChange={(e) =>
+                        set((x) => {
+                          x.title[l] = e.target.value
+                          x.title._src = { ...(x.title._src || {}), [l]: 'manual' }
+                        })
+                      }
+                      className="input text-sm"
+                    />
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div className="text-xs font-semibold text-soft mb-1">講解譯文</div>
+                <div className="grid gap-2 md:grid-cols-3">
+                  {(['en', 'tl', 'id'] as const).map((l) => (
+                    <input
+                      key={l}
+                      value={d.description[l] ?? ''}
+                      placeholder={`${l.toUpperCase()}：${d.description.zh}`}
+                      onChange={(e) =>
+                        set((x) => {
+                          x.description[l] = e.target.value
+                          x.description._src = { ...(x.description._src || {}), [l]: 'manual' }
+                        })
+                      }
+                      className="input text-sm"
+                    />
+                  ))}
+                </div>
+              </div>
+              <p className="text-xs text-soft">儲存時會自動翻譯：中文 → English / Tagalog / Indonesia；English → 中文 / Tagalog / Indonesia。你仍然可以喺呢度修正；人手改過嘅譯文唔會被蓋走。</p>
             </div>
           )}
         </div>
@@ -178,8 +232,13 @@ function Editor({ initial, date }: { initial: TaskTemplate; date: string }) {
             step={s}
             index={i}
             total={d.steps.length}
-            onText={(v) => set((x) => void (x.steps[i].text = { ...x.steps[i].text, zh: v }))}
-            onTr={(l, v) => set((x) => void (x.steps[i].text[l] = v))}
+            onText={(v) => set((x) => void setSourceInput(x.steps[i].text, v))}
+            onTr={(l, v) =>
+              set((x) => {
+                x.steps[i].text[l] = v
+                x.steps[i].text._src = { ...(x.steps[i].text._src || {}), [l]: 'manual' }
+              })
+            }
             showTr={showTr}
             onMedia={(m) => set((x) => void (x.steps[i].media = m))}
             onUp={() => moveStep(i, -1)}
@@ -247,7 +306,7 @@ function StepEditor(p: {
   total: number
   showTr: boolean
   onText: (v: string) => void
-  onTr: (l: Exclude<keyof ML, 'zh'>, v: string) => void
+  onTr: (l: 'en' | 'tl' | 'id', v: string) => void
   onMedia: (m: Media | undefined) => void
   onUp: () => void
   onDown: () => void
@@ -313,7 +372,7 @@ function StepEditor(p: {
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-2">
-            <textarea value={s.text.zh} onChange={(e) => p.onText(e.target.value)} rows={3} className="input" placeholder="呢步要做咩？短短一兩句就得" />
+            <textarea value={sourceInputValue(s.text)} onChange={(e) => p.onText(e.target.value)} rows={3} className="input" placeholder="呢步要做咩？短短一兩句就得（亦可寫英文）" />
             {p.showTr &&
               (['en', 'tl', 'id'] as const).map((l) => (
                 <input key={l} value={s.text[l] ?? ''} onChange={(e) => p.onTr(l, e.target.value)} placeholder={`${l.toUpperCase()} 譯文`} className="input text-sm" />

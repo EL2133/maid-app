@@ -36,9 +36,23 @@ export function currentDayPart(d = new Date()): DayPart {
 /** Pick text in the requested language; fall back to original zh */
 export function tr(ml: ML | undefined, lang: Lang): { text: string; translated: boolean; missing: boolean } {
   if (!ml) return { text: '', translated: false, missing: false }
-  if (lang === 'zh') return { text: ml.zh, translated: false, missing: false }
+  if (lang === 'zh') {
+    const zh = (ml.zh || '').trim()
+    if (zh) {
+      const translated = ml._sourceLang === 'en'
+      return { text: ml.zh, translated, missing: false }
+    }
+    // English original not yet translated into zh
+    if (ml._sourceLang === 'en' && (ml.en || '').trim()) return { text: ml.en!, translated: false, missing: true }
+    return { text: ml.zh || '', translated: false, missing: false }
+  }
   const t = ml[lang]
-  if (t && t.trim()) return { text: t, translated: true, missing: false }
+  if (t && t.trim()) {
+    const translated = !(ml._sourceLang === lang)
+    return { text: t, translated, missing: false }
+  }
+  // Fall back to employer source text
+  if (ml._sourceLang === 'en' && (ml.en || '').trim()) return { text: ml.en!, translated: false, missing: true }
   return { text: ml.zh, translated: false, missing: true }
 }
 

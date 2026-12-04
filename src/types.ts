@@ -1,6 +1,13 @@
 export type Lang = 'zh' | 'en' | 'tl' | 'id'
-/** Multilingual text: zh is the original written by the employer; others are (demo) translations */
-export type ML = { zh: string } & Partial<Record<Exclude<Lang, 'zh'>, string>>
+export type TransLang = Exclude<Lang, never>
+/** auto = filled by Workers AI on save; manual = employer edited and must be kept */
+export type MLSrc = Partial<Record<Lang, 'auto' | 'manual'>>
+/**
+ * Multilingual text.
+ * Employer writes Chinese or English in `zh` (primary field). On save the API fills the other languages.
+ * `_src` tracks which translations are auto vs manual. `_sourceLang` records detected source.
+ */
+export type ML = { zh: string; _src?: MLSrc; _sourceLang?: 'zh' | 'en' } & Partial<Record<Exclude<Lang, 'zh'>, string>>
 
 export type Role = 'employer' | 'helper'
 
@@ -56,6 +63,8 @@ export type QuickReplyKey = 'skip' | 'buy' | 'demo' | 'tomorrow' | 'thanks'
 
 export interface ProblemReply {
   text?: string
+  /** Filled on save: translations of `text` (zh/en/tl/id) with provenance in _src */
+  textML?: ML
   quickKey?: QuickReplyKey
   action?: 'skip' | 'move'
   createdAt: number

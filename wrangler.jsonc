@@ -15,5 +15,8 @@
       "binding": "MEDIA",
       "bucket_name": "maid-app-media"
     }
-  ]
+  ],
+  "ai": {
+    "binding": "AI"
+  }
 }

@@ -150,7 +150,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const res = await apiPutHousehold(t, snapshot, base)
       updatedAtRef.current = res.updatedAt
       dirtyRef.current = false
-      writeCache(acc.id, snapshot, res.updatedAt)
+      const next = normalize(res.data)
+      // Apply server-enriched translations only if local data was not edited during the save.
+      if (dataRef.current === snapshot) {
+        applyingRemote.current = true
+        dataRef.current = next
+        setData(next)
+        writeCache(acc.id, next, res.updatedAt)
+      } else {
+        writeCache(acc.id, dataRef.current, res.updatedAt)
+      }
       setSyncStatus('online')
       setSyncError(null)
     } catch (e) {

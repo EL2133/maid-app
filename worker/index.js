@@ -76,6 +76,7 @@ async function handle(request, env) {
   if (method === 'GET' && path === '/household') return getHousehold(request, env);
   if (method === 'PUT' && path === '/household') return putHousehold(request, env);
   if (method === 'POST' && path === '/household/reset') return resetHousehold(request, env);
+  if (method === 'POST' && path === '/translate') return translateRoute(request, env);
 
   if (method === 'POST' && path === '/media') return uploadMedia(request, env);
   const mediaMatch = path.match(/^\/media\/([0-9a-f-]{36})$/i);
@@ -717,7 +718,7 @@ async function putHousehold(request, env) {
   const session = await requireSession(request, env);
   if (!session) return json({ error: MSG.unauthorized }, 401, request);
   const body = await readJson(request);
-  const data = validateAppData(body.data);
+  let data = validateAppData(body.data);
   if (!data) return json({ error: MSG.householdInvalid }, 400, request);
   const hh = await loadHousehold(env, session.account.household_id);
   if (!hh) return json({ error: MSG.notFound }, 404, request);
@@ -725,6 +726,7 @@ async function putHousehold(request, env) {
   if (base && hh.updatedAt !== base) {
     return json({ error: MSG.conflict, reason: 'conflict', data: hh.data, updatedAt: hh.updatedAt }, 409, request);
   }
+  data = await enrichTranslations(env, data, hh.data);
   const updatedAt = await saveHousehold(env, hh.id, data);
   return json({ data, updatedAt }, 200, request);
 }
@@ -739,6 +741,314 @@ async function resetHousehold(request, env) {
   data = applyEmployerName(data, session.account.display_name || '');
   const updatedAt = await saveHousehold(env, session.account.household_id, data);
   return json({ data, updatedAt }, 200, request);
+}
+
+/* ---------- auto translation (Workers AI m2m100) ---------- */
+
+const TR_LANGS = ['zh', 'en', 'tl', 'id'];
+const TR_TARGETS_FROM = {
+  zh: ['en', 'tl', 'id'],
+  en: ['zh', 'tl', 'id'],
+};
+const TR_MODEL = '@cf/meta/m2m100-1.2b';
+const TR_MAX_CALLS = 60;
+
+const LANG_ALIASES = {
+  en: ['en', 'english'],
+  tl: ['tl', 'tagalog', 'fil'],
+  id: ['id', 'indonesian'],
+  zh: ['zh', 'chinese'],
+};
+
+/** Detect whether employer source is Chinese or English. Prefer CJK when mixed. */
+function detectSourceLang(text) {
+  const s = String(text || '').trim();
+  if (!s) return null;
+  const cjk = (s.match(/[\u4e00-\u9fff]/g) || []).length;
+  const latin = (s.match(/[A-Za-z]/g) || []).length;
+  if (cjk === 0 && latin === 0) return null;
+  if (cjk > 0 && cjk >= latin) return 'zh';
+  if (latin > 0) return 'en';
+  return null;
+}
+
+function normalizeMl(raw) {
+  if (!raw || typeof raw !== 'object') return { zh: '' };
+  const out = {};
+  for (const lang of TR_LANGS) {
+    if (typeof raw[lang] === 'string') out[lang] = raw[lang];
+  }
+  if (typeof out.zh !== 'string') out.zh = '';
+  if (raw._src && typeof raw._src === 'object') {
+    const src = {};
+    for (const lang of TR_LANGS) {
+      if (raw._src[lang] === 'auto' || raw._src[lang] === 'manual') src[lang] = raw._src[lang];
+    }
+    if (Object.keys(src).length) out._src = src;
+  }
+  if (raw._sourceLang === 'zh' || raw._sourceLang === 'en') out._sourceLang = raw._sourceLang;
+  return out;
+}
+
+/**
+ * Resolve the employer-authored source string.
+ * English typed into the primary `zh` input is still detected as English.
+ */
+function sourceTextOf(ml) {
+  if (!ml) return { lang: null, text: '', field: 'zh' };
+  if (ml._sourceLang === 'en') {
+    const en = (ml.en || '').trim();
+    if (en) return { lang: 'en', text: en, field: 'en' };
+    const zh = (ml.zh || '').trim();
+    if (zh && detectSourceLang(zh) === 'en') return { lang: 'en', text: zh, field: 'zh' };
+  }
+  if (ml._sourceLang === 'zh') {
+    const zh = (ml.zh || '').trim();
+    if (zh) return { lang: 'zh', text: zh, field: 'zh' };
+  }
+  const zh = (ml.zh || '').trim();
+  if (zh) {
+    const lang = detectSourceLang(zh);
+    if (lang) return { lang, text: zh, field: 'zh' };
+  }
+  const en = (ml.en || '').trim();
+  if (en) return { lang: detectSourceLang(en) || 'en', text: en, field: 'en' };
+  return { lang: null, text: '', field: 'zh' };
+}
+
+function needsTranslate(next, prev, lang, source) {
+  if (!source.text || !source.lang) return false;
+  if (lang === source.lang) return false;
+  const nextVal = (next[lang] || '').trim();
+  const prevSource = sourceTextOf(prev || { zh: '' });
+  const sourceChanged = source.text !== prevSource.text || source.lang !== prevSource.lang;
+  const mark = next._src?.[lang] || prev?._src?.[lang];
+
+  if (mark === 'manual' && nextVal) return false;
+  if (mark === 'manual' && !nextVal) return true;
+  if (nextVal && !sourceChanged) return false;
+  if (nextVal && sourceChanged && mark === 'auto') return true;
+  if (nextVal && sourceChanged && mark === 'manual') return false;
+  if (nextVal && sourceChanged && !mark) return false;
+  if (!nextVal) return true;
+  return false;
+}
+
+function keepExisting(next, prev, lang) {
+  const nextVal = typeof next[lang] === 'string' ? next[lang] : '';
+  if (nextVal.trim()) return nextVal;
+  const prevVal = typeof prev?.[lang] === 'string' ? prev[lang] : '';
+  return prevVal;
+}
+
+async function aiTranslateOne(env, text, sourceLang, target, cache) {
+  const key = `${sourceLang}->${target}::${text}`;
+  if (cache.has(key)) return cache.get(key);
+  if (!env.AI || typeof env.AI.run !== 'function') {
+    cache.set(key, null);
+    return null;
+  }
+  if (cache.calls >= TR_MAX_CALLS) {
+    cache.set(key, null);
+    return null;
+  }
+  cache.calls += 1;
+  const targets = LANG_ALIASES[target] || [target];
+  const sources = LANG_ALIASES[sourceLang] || [sourceLang];
+  let translated = null;
+  for (const source_lang of sources) {
+    for (const target_lang of targets) {
+      try {
+        const res = await env.AI.run(TR_MODEL, { text, source_lang, target_lang });
+        const out = typeof res?.translated_text === 'string' ? res.translated_text.trim() : '';
+        if (out) {
+          translated = out;
+          break;
+        }
+      } catch (err) {
+        console.error('translate fail', source_lang, target_lang, err?.message || err);
+      }
+    }
+    if (translated) break;
+  }
+  cache.set(key, translated);
+  return translated;
+}
+
+async function mergeMlField(env, nextRaw, prevRaw, cache) {
+  const nextIn = normalizeMl(nextRaw);
+  const prev = normalizeMl(prevRaw);
+  const source = sourceTextOf(nextIn);
+  const next = { ...nextIn };
+  const srcMarks = { ...(prev._src || {}), ...(nextIn._src || {}) };
+  const out = { zh: typeof nextIn.zh === 'string' ? nextIn.zh : '' };
+
+  // Materialize English original out of the primary field when needed.
+  if (source.lang === 'en') {
+    out.en = source.text;
+    srcMarks.en = 'manual';
+    out._sourceLang = 'en';
+    const prevSource = sourceTextOf(prev);
+    const sameSource = prevSource.lang === 'en' && prevSource.text === source.text;
+    // Primary field may still hold English; for Chinese UI we want zh = Chinese translation.
+    if (detectSourceLang(out.zh) === 'en') {
+      if (sameSource && (prev.zh || '').trim() && detectSourceLang(prev.zh) === 'zh') {
+        out.zh = prev.zh;
+        if (prev._src?.zh) srcMarks.zh = prev._src.zh;
+      } else {
+        out.zh = '';
+        delete srcMarks.zh;
+      }
+    }
+  } else if (source.lang === 'zh') {
+    out.zh = source.text;
+    out._sourceLang = 'zh';
+    // Keep any existing en/tl/id for merge below
+    if (typeof nextIn.en === 'string') out.en = nextIn.en;
+  } else {
+    if (typeof nextIn.en === 'string') out.en = nextIn.en;
+  }
+  if (typeof nextIn.tl === 'string') out.tl = nextIn.tl;
+  if (typeof nextIn.id === 'string') out.id = nextIn.id;
+
+  // Recompute needs against the adjusted `out` as next
+  const nextForNeeds = { ...out, _src: { ...srcMarks } };
+  const targets = source.lang ? TR_TARGETS_FROM[source.lang] || [] : [];
+
+  for (const lang of targets) {
+    const current = keepExisting(nextForNeeds, null, lang);
+    if ((nextIn._src?.[lang] === 'manual' || (prev._src?.[lang] === 'manual' && nextIn._src?.[lang] !== 'auto')) && current.trim()) {
+      const prevSource = sourceTextOf(prev);
+      const sourceChanged = source.text !== prevSource.text || source.lang !== prevSource.lang;
+      if (nextIn._src?.[lang] === 'manual' || !sourceChanged || current.trim() !== (prev[lang] || '').trim()) {
+        out[lang] = current;
+        srcMarks[lang] = 'manual';
+        continue;
+      }
+    }
+    if (
+      current.trim() &&
+      prev._src?.[lang] === 'auto' &&
+      current.trim() !== (prev[lang] || '').trim() &&
+      nextIn._src?.[lang] !== 'auto'
+    ) {
+      out[lang] = current;
+      srcMarks[lang] = 'manual';
+      continue;
+    }
+
+    if (!needsTranslate(nextForNeeds, prev, lang, source)) {
+      const kept = keepExisting(nextForNeeds, prev, lang);
+      if (kept.trim()) {
+        out[lang] = kept;
+        if (srcMarks[lang] !== 'manual') {
+          if (prev._src?.[lang]) srcMarks[lang] = prev._src[lang];
+          else if (nextIn._src?.[lang]) srcMarks[lang] = nextIn._src[lang];
+        }
+      }
+      continue;
+    }
+
+    const translated = await aiTranslateOne(env, source.text, source.lang, lang, cache);
+    if (translated) {
+      out[lang] = translated;
+      srcMarks[lang] = 'auto';
+    } else {
+      const kept = keepExisting(nextForNeeds, prev, lang);
+      if (kept.trim()) {
+        out[lang] = kept;
+        if (prev._src?.[lang]) srcMarks[lang] = prev._src[lang];
+      }
+    }
+  }
+
+  const cleanSrc = {};
+  for (const lang of TR_LANGS) {
+    if (srcMarks[lang] === 'auto' || srcMarks[lang] === 'manual') cleanSrc[lang] = srcMarks[lang];
+  }
+  if (Object.keys(cleanSrc).length) out._src = cleanSrc;
+  return out;
+}
+
+async function enrichTranslations(env, data, prevData) {
+  const cache = new Map();
+  cache.calls = 0;
+  const prevTemplates = new Map((prevData?.templates || []).map((t) => [t.id, t]));
+  const templates = [];
+  for (const tpl of data.templates || []) {
+    const prev = prevTemplates.get(tpl.id);
+    const title = await mergeMlField(env, tpl.title, prev?.title, cache);
+    const description = await mergeMlField(env, tpl.description, prev?.description, cache);
+    const steps = [];
+    const prevSteps = new Map((prev?.steps || []).map((s) => [s.id, s]));
+    for (const step of tpl.steps || []) {
+      const prevStep = prevSteps.get(step.id);
+      const text = await mergeMlField(env, step.text, prevStep?.text, cache);
+      steps.push({ ...step, text });
+    }
+    templates.push({ ...tpl, title, description, steps });
+  }
+  data.templates = templates;
+
+  const prevReports = new Map((prevData?.reports || []).map((r) => [r.id, r]));
+  const reports = [];
+  for (const rep of data.reports || []) {
+    const prev = prevReports.get(rep.id);
+    const next = { ...rep };
+    if (rep.reply && typeof rep.reply === 'object') {
+      const reply = { ...rep.reply };
+      const rawText = typeof reply.text === 'string' ? reply.text : '';
+      const baseMl =
+        reply.textML && typeof reply.textML === 'object'
+          ? { ...reply.textML, zh: reply.textML.zh || rawText }
+          : { zh: rawText };
+      const prevMl = prev?.reply?.textML || (prev?.reply?.text ? { zh: prev.reply.text } : { zh: '' });
+      const prevText = typeof prev?.reply?.text === 'string' ? prev.reply.text : '';
+      if (rawText.trim() && rawText.trim() !== prevText.trim()) {
+        for (const lang of ['zh', 'en', 'tl', 'id']) {
+          if (baseMl._src?.[lang] !== 'manual') {
+            if (lang !== 'zh') delete baseMl[lang];
+            if (baseMl._src) delete baseMl._src[lang];
+          }
+        }
+        delete baseMl._sourceLang;
+      }
+      baseMl.zh = rawText;
+      reply.textML = await mergeMlField(env, baseMl, prevMl, cache);
+      next.reply = reply;
+    }
+    reports.push(next);
+  }
+  data.reports = reports;
+  return data;
+}
+
+async function translateRoute(request, env) {
+  const session = await requireSession(request, env);
+  if (!session) return json({ error: MSG.unauthorized }, 401, request);
+  if (!isEmployer(session.account)) return json({ error: MSG.forbidden }, 403, request);
+  if (!env.AI || typeof env.AI.run !== 'function') {
+    return json({ error: 'Workers AI 未接上，暫時唔可以自動翻譯', reason: 'ai_unbound' }, 503, request);
+  }
+  const body = await readJson(request);
+  const text = typeof body.text === 'string' ? body.text.trim() : '';
+  if (!text) return json({ error: MSG.badRequest }, 400, request);
+  const sourceLang = body.source_lang === 'en' || body.source_lang === 'zh' ? body.source_lang : detectSourceLang(text);
+  if (!sourceLang) return json({ error: MSG.badRequest, reason: 'undetectable_lang' }, 400, request);
+  const defaultTargets = TR_TARGETS_FROM[sourceLang] || [];
+  const targets =
+    Array.isArray(body.targets) && body.targets.length
+      ? body.targets.filter((t) => defaultTargets.includes(t))
+      : defaultTargets.slice();
+  const cache = new Map();
+  cache.calls = 0;
+  const out = { text, source_lang: sourceLang, translations: {}, model: TR_MODEL };
+  for (const lang of targets) {
+    out.translations[lang] = await aiTranslateOne(env, text, sourceLang, lang, cache);
+  }
+  out.ok = Object.values(out.translations).some((v) => typeof v === 'string' && v.trim());
+  if (!out.ok) return json({ ...out, error: '翻譯失敗', reason: 'ai_failed' }, 502, request);
+  return json(out, 200, request);
 }
 
 /* ---------- media ---------- */

@@ -58,14 +58,14 @@ export function EmployerReportCard({ r, onReplied }: { r: ProblemReport; onRepli
           {r.text && (
             <div className="mt-2 rounded-[2px] bg-paper p-3 border border-hairline text-sm">
               「{r.text}」
-              {helper.uiLang !== 'zh' && <div className="mt-1 text-xs text-soft">🌐 自動翻譯（示範版顯示原文）</div>}
+              {helper.uiLang !== 'zh' && <div className="mt-1 text-xs text-soft">🌐 儲存後會自動翻譯俾姐姐</div>}
             </div>
           )}
         </div>
       </div>
       {r.status === 'open' ? (
         <div className="mt-3 space-y-2">
-          <div className="text-xs font-semibold text-soft">快速回覆（會翻譯俾 {helper.name}；自己寫嘅短句示範版亦會試譯）</div>
+          <div className="text-xs font-semibold text-soft">快速回覆（會翻譯俾 {helper.name}；自己寫嘅中文或英文會喺儲存時自動翻譯）</div>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(QUICK_REPLIES) as QuickReplyKey[])
               .filter((k) => k !== 'thanks')

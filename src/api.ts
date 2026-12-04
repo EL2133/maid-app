@@ -181,3 +181,10 @@ export function mediaUrlWithToken(url: string | undefined, token: string | null 
     return url
   }
 }
+
+export async function apiTranslate(
+  token: string,
+  body: { text: string; source_lang?: 'zh' | 'en'; targets?: Array<'zh' | 'en' | 'tl' | 'id'> },
+): Promise<{ text: string; source_lang: 'zh' | 'en'; translations: Partial<Record<'zh' | 'en' | 'tl' | 'id', string | null>>; model: string; ok: boolean }> {
+  return api('/translate', { method: 'POST', token, body })
+}

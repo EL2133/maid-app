@@ -1,8 +1,8 @@
-import type { Lang } from './types'
+import type { Lang, ML } from './types'
 
 /**
- * Demo-quality phrase map for employer free-text replies (Cantonese / short ZH → EN/TL/ID).
- * Not machine translation — curated household phrases Ethan is likely to type.
+ * Phrase map fallback for employer free-text replies when stored machine
+ * translations are missing. Not used on view for new AI calls — only local map.
  */
 type Row = { match: RegExp; en: string; tl: string; id: string }
 
@@ -56,30 +56,50 @@ function mostlyLatin(s: string): boolean {
 }
 
 export type TranslatedReply = {
-  /** Text to show the helper */
   text: string
-  /** Original employer text (may equal text) */
   original: string
-  /** True when we produced a non-zh rendering */
   translated: boolean
-  /** True when some CJK remains untranslated */
   partial: boolean
-  /** True when we could not translate and fell back to original */
   missing: boolean
 }
 
-export function translateEmployerText(raw: string | undefined, lang: Lang): TranslatedReply {
-  const original = (raw ?? '').trim()
+function employerOriginal(raw: string | undefined, stored?: ML | null): string {
+  if (stored?._sourceLang === 'en') {
+    const en = (stored.en || '').trim()
+    if (en) return en
+  }
+  return (raw ?? stored?.zh ?? '').trim()
+}
+
+function fromStoredMl(ml: ML, lang: Lang, original: string): TranslatedReply | null {
+  if (lang === 'zh') {
+    const zh = (ml.zh || '').trim()
+    if (!zh) return null
+    const translated = ml._sourceLang === 'en' && zh !== original
+    return { text: zh, original, translated, partial: false, missing: false }
+  }
+  const t = (ml[lang] || '').trim()
+  if (t) return { text: t, original, translated: t !== original, partial: false, missing: false }
+  return null
+}
+
+/** Prefer saved textML from the API; fall back to the curated phrase map. Never calls a network translator. */
+export function translateEmployerText(raw: string | undefined, lang: Lang, stored?: ML | null): TranslatedReply {
+  const original = employerOriginal(raw, stored)
   if (!original) return { text: '', original: '', translated: false, partial: false, missing: false }
+
+  if (stored) {
+    const hit = fromStoredMl(stored, lang, original)
+    if (hit) return hit
+  }
+
   if (lang === 'zh') return { text: original, original, translated: false, partial: false, missing: false }
 
   const exact = EXACT[original]
-  if (exact) return { text: exact[lang], original, translated: true, partial: false, missing: false }
+  if (exact && lang in exact) return { text: exact[lang as 'en' | 'tl' | 'id'], original, translated: true, partial: false, missing: false }
 
-  // Already written in Latin (Ethan typed English) — show as-is for en; light note for tl/id
   if (mostlyLatin(original)) {
-    if (lang === 'en') return { text: original, original, translated: false, partial: false, missing: false }
-    return { text: original, original, translated: false, partial: false, missing: false }
+    return { text: original, original, translated: false, partial: false, missing: lang !== 'en' }
   }
 
   let out = original
@@ -88,7 +108,7 @@ export function translateEmployerText(raw: string | undefined, lang: Lang): Tran
     const re = new RegExp(row.match.source, row.match.flags)
     if (re.test(out)) {
       hits++
-      out = out.replace(new RegExp(row.match.source, row.match.flags), row[lang])
+      out = out.replace(new RegExp(row.match.source, row.match.flags), row[lang as 'en' | 'tl' | 'id'])
     }
   }
 
